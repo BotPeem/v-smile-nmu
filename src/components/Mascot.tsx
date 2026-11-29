@@ -15,12 +15,12 @@ export function Mascot({ state = 'welcome', size = 100, className = '', animate 
     >
       <svg 
         viewBox="0 0 120 110" 
-        className="w-full h-full drop-shadow-sm overflow-visible"
+        className="w-full h-full drop-shadow-sm dark:drop-shadow-[0_0_14px_rgba(186,230,253,0.22)] overflow-visible"
         fill="none" 
         xmlns="http://www.w3.org/2000/svg"
       >
         {/* Soft Shadow Base */}
-        <ellipse cx="60" cy="100" rx="42" ry="7" fill="#E2E8F0" opacity="0.4" />
+        <ellipse cx="60" cy="100" rx="42" ry="7" fill="#94A3B8" opacity="0.22" />
 
         {/* Breathing Aura Halo (only on breathing state) */}
         {state === 'breathing' && (

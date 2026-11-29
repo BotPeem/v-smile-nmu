@@ -29,9 +29,9 @@ export function generateCardCanvas(result: AssessmentResult): HTMLCanvasElement 
   ctx.roundRect(60, 60, 330, 38, 12);
   ctx.fill();
 
-  ctx.fillStyle = '#F59E0B';
+  ctx.fillStyle = '#D97706';
   ctx.font = 'bold 17px sans-serif';
-  ctx.fillText('🏥 ศูนย์ศุภระ ม.นวมินทราธิราช (V-Smile)', 76, 85);
+  ctx.fillText('ศูนย์ศุภระ ม.นวมินทราธิราช (V-Smile)', 78, 85);
 
   ctx.fillStyle = '#64748B';
   ctx.font = '16px sans-serif';
@@ -50,13 +50,13 @@ export function generateCardCanvas(result: AssessmentResult): HTMLCanvasElement 
 
   ctx.fillStyle = '#F43F5E';
   ctx.font = 'bold 20px sans-serif';
-  ctx.fillText('น้อง V-Smile ขอมอบกำลังใจ 💛', 84, 158);
+  ctx.fillText('น้อง V-Smile ขอมอบกำลังใจให้คุณ', 84, 158);
 
   ctx.fillStyle = '#475569';
   ctx.font = '16px sans-serif';
   const lines = [
-    result.affirmation.slice(0, 42),
-    result.affirmation.slice(42)
+    result.affirmation.slice(0, 44),
+    result.affirmation.slice(44)
   ];
   ctx.fillText(lines[0] || '', 84, 188);
   if (lines[1]) ctx.fillText(lines[1], 84, 212);
@@ -64,7 +64,7 @@ export function generateCardCanvas(result: AssessmentResult): HTMLCanvasElement 
   // 4. Dimensions Scores Header
   ctx.fillStyle = '#1E293B';
   ctx.font = 'bold 20px sans-serif';
-  ctx.fillText('ผลการประเมินสุขภาวะทางใจ 4 มิติ', 60, 270);
+  ctx.fillText('ผลการประเมินสุขภาวะทางใจ', 60, 270);
 
   // Draw each dimension meter bar
   let startY = 300;
@@ -109,12 +109,12 @@ export function generateCardCanvas(result: AssessmentResult): HTMLCanvasElement 
 
   ctx.fillStyle = '#0284C7';
   ctx.font = 'bold 16px sans-serif';
-  ctx.fillText('🏥 นำการ์ดนี้ไปยื่นที่ "ศูนย์ศุภระ" (อาคารวิทยบริการ ชั้น 2 NMU)', 80, height - 150);
+  ctx.fillText('นำการ์ดนี้ไปยื่นที่ "ศูนย์ศุภระ" (อาคารวิทยบริการ ชั้น 2 NMU)', 80, height - 150);
 
   ctx.fillStyle = '#64748B';
   ctx.font = '14px sans-serif';
-  ctx.fillText('🔒 ประมวลผลบนเครื่อง 100% ไม่มีการบันทึกคะแนนผูกกับชื่อหรือรหัสประจำตัวตาม PDPA', 80, height - 120);
-  ctx.fillText('📞 สายด่วนสุขภาพจิต 1323 (โทรฟรี 24 ชม.) | ศูนย์ศุภระ: 02-244-3000', 80, height - 98);
+  ctx.fillText('ประมวลผลบนเครื่อง 100% ไม่มีการบันทึกคะแนนผูกกับชื่อหรือรหัสประจำตัวตาม PDPA', 80, height - 120);
+  ctx.fillText('สายด่วนสุขภาพจิต 1323 (โทรฟรี 24 ชม.) | ศูนย์ศุภระ: 02-244-3000', 80, height - 98);
 
   return canvas;
 }

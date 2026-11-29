@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Header } from './components/Header';
 import { BottomNav, TabType } from './components/BottomNav';
 import { HomeScreen } from './screens/HomeScreen';
@@ -14,8 +14,21 @@ export default function App() {
   const [currentTab, setCurrentTab] = useState<TabType>('home');
   const [selectedDimension, setSelectedDimension] = useState<DimensionKey | undefined>(undefined);
   const [lastResult, setLastResult] = useState<AssessmentResult | null>(null);
+  const [isDarkMode, setIsDarkMode] = useState<boolean>(() => {
+    const saved = localStorage.getItem('v_smile_night_mode');
+    return saved === 'true';
+  });
 
-  // Navigation handlers
+  useEffect(() => {
+    const root = document.documentElement;
+    if (isDarkMode) {
+      root.classList.add('dark');
+    } else {
+      root.classList.remove('dark');
+    }
+    localStorage.setItem('v_smile_night_mode', String(isDarkMode));
+  }, [isDarkMode]);
+
   const handleStartAssessment = (dimension?: DimensionKey) => {
     setSelectedDimension(dimension);
     setCurrentTab('assessment');
@@ -37,60 +50,62 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F4F6F8] flex flex-col items-center justify-start selection:bg-v-sky selection:text-v-blue">
-      {/* Centered Modern Container */}
-      <div className="w-full max-w-md bg-v-cream min-h-screen flex flex-col relative shadow-sm border-x border-slate-200/60">
-        {/* Global App Header */}
-        <Header onLogoClick={() => handleSelectTab('home')} />
+    <div className="min-h-screen bg-v-cream dark:bg-v-night-bg flex flex-col selection:bg-v-sky selection:text-v-blue transition-colors duration-300">
+      {/* Global Full-Width Responsive Header (Top Nav on Desktop, Compact on Mobile/iPad) */}
+      <Header 
+        currentTab={currentTab}
+        onSelectTab={handleSelectTab}
+        isDarkMode={isDarkMode}
+        onToggleDarkMode={() => setIsDarkMode(!isDarkMode)}
+      />
 
-        {/* Dynamic Screen Viewport */}
-        <main className="flex-1 overflow-y-auto">
-          {currentTab === 'home' && (
-            <HomeScreen
-              onStartAssessment={handleStartAssessment}
-              onOpenRelief={() => handleSelectTab('relief')}
-              onOpenBooking={() => handleSelectTab('booking')}
-            />
-          )}
+      {/* Responsive Container: Phone (full) / iPad (max-w-3xl) / Laptop & Desktop (max-w-6xl) */}
+      <main className="flex-1 w-full max-w-6xl mx-auto">
+        {currentTab === 'home' && (
+          <HomeScreen
+            onStartAssessment={handleStartAssessment}
+            onOpenRelief={() => handleSelectTab('relief')}
+            onOpenBooking={() => handleSelectTab('booking')}
+          />
+        )}
 
-          {currentTab === 'assessment' && (
-            <AssessmentScreen
-              dimension={selectedDimension}
-              onComplete={handleAssessmentComplete}
-              onBack={() => handleSelectTab('home')}
-            />
-          )}
+        {currentTab === 'assessment' && (
+          <AssessmentScreen
+            dimension={selectedDimension}
+            onComplete={handleAssessmentComplete}
+            onBack={() => handleSelectTab('home')}
+          />
+        )}
 
-          {currentTab === 'relief' && (
-            <ReliefScreen onBack={() => handleSelectTab('home')} />
-          )}
+        {currentTab === 'relief' && (
+          <ReliefScreen onBack={() => handleSelectTab('home')} />
+        )}
 
-          {currentTab === 'summary' && lastResult && (
-            <SummaryCardScreen
-              result={lastResult}
-              onProceedToBooking={() => handleSelectTab('booking')}
-              onBackToHome={() => handleSelectTab('home')}
-            />
-          )}
+        {currentTab === 'summary' && lastResult && (
+          <SummaryCardScreen
+            result={lastResult}
+            onProceedToBooking={() => handleSelectTab('booking')}
+            onBackToHome={() => handleSelectTab('home')}
+          />
+        )}
 
-          {currentTab === 'booking' && (
-            <BookingScreen
-              onBack={() => handleSelectTab('home')}
-              isHighRisk={lastResult?.needsCrisisHotline ?? false}
-            />
-          )}
+        {currentTab === 'booking' && (
+          <BookingScreen
+            onBack={() => handleSelectTab('home')}
+            isHighRisk={lastResult?.needsCrisisHotline ?? false}
+          />
+        )}
 
-          {currentTab === 'faq' && (
-            <FAQScreen />
-          )}
-        </main>
+        {currentTab === 'faq' && (
+          <FAQScreen />
+        )}
+      </main>
 
-        {/* Bottom Navigation */}
-        <BottomNav 
-          currentTab={currentTab} 
-          onSelectTab={handleSelectTab} 
-        />
-      </div>
+      {/* Bottom Navigation (Mobile & iPad only — hidden on Desktop where Top Nav is shown) */}
+      <BottomNav 
+        currentTab={currentTab} 
+        onSelectTab={handleSelectTab} 
+      />
     </div>
   );
 }
