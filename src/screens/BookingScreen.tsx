@@ -199,7 +199,7 @@ export function BookingScreen({ onBack, isHighRisk = false }: BookingScreenProps
             </h4>
             <div className="flex items-start gap-2">
               <MapPin className="w-3.5 h-3.5 text-v-mint dark:text-emerald-300 shrink-0 mt-0.5" />
-              <span>ศูนย์ศุภระ อาคารวิทยบริการ ชั้น 2 มหาวิทยาลัยนวมินทราธิราช</span>
+              <span>ศูนย์ศุภระ ชั้น B3 อาคารทีปังกรรัศมีโชติ มหาวิทยาลัยนวมินทราธิราช</span>
             </div>
             <div className="flex items-center gap-2">
               <Clock className="w-3.5 h-3.5 text-v-blue dark:text-sky-300 shrink-0" />
@@ -213,7 +213,7 @@ export function BookingScreen({ onBack, isHighRisk = false }: BookingScreenProps
           {/* Location Header Strip (On-site Only) */}
           <div className="bg-v-sky/25 dark:bg-sky-500/15 border border-v-sky dark:border-sky-400/25 rounded-2xl p-3 flex items-center gap-2.5 text-xs text-v-blue dark:text-sky-300 font-semibold">
             <Building className="w-4 h-4 shrink-0" />
-            <span>นัดหมายเข้าพบนักจิตวิทยา ณ ศูนย์ศุภระ อาคารวิทยบริการ ชั้น 2</span>
+            <span>นัดหมายเข้าพบนักจิตวิทยา ณ ศูนย์ศุภระ ชั้น B3 อาคารทีปังกรรัศมีโชติ</span>
           </div>
 
           {/* Date Selector Chips */}
@@ -369,7 +369,7 @@ export function BookingScreen({ onBack, isHighRisk = false }: BookingScreenProps
             <div className="bg-slate-50 dark:bg-v-night-elevated p-3.5 rounded-2xl text-left text-xs space-y-1.5 text-v-slate dark:text-slate-300 border border-slate-100 dark:border-v-night-border">
               <p className="flex items-center gap-2">
                 <MapPin className="w-3.5 h-3.5 text-v-blue dark:text-sky-300 shrink-0" />
-                <span><span className="font-semibold text-v-slate-dark dark:text-[#FFFBF2]">สถานที่:</span> ศูนย์ศุภระ อาคารวิทยบริการ ชั้น 2</span>
+                <span><span className="font-semibold text-v-slate-dark dark:text-[#FFFBF2]">สถานที่:</span> ศูนย์ศุภระ ชั้น B3 อาคารทีปังกรรัศมีโชติ</span>
               </p>
               <p className="flex items-center gap-2">
                 <Calendar className="w-3.5 h-3.5 text-v-blue dark:text-sky-300 shrink-0" />

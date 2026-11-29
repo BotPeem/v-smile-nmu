@@ -109,7 +109,7 @@ export function generateCardCanvas(result: AssessmentResult): HTMLCanvasElement 
 
   ctx.fillStyle = '#0284C7';
   ctx.font = 'bold 16px sans-serif';
-  ctx.fillText('นำการ์ดนี้ไปยื่นที่ "ศูนย์ศุภระ" (อาคารวิทยบริการ ชั้น 2 NMU)', 80, height - 150);
+  ctx.fillText('นำการ์ดนี้ไปยื่นที่ "ศูนย์ศุภระ" (ชั้น B3 อาคารทีปังกรรัศมีโชติ)', 80, height - 150);
 
   ctx.fillStyle = '#64748B';
   ctx.font = '14px sans-serif';

@@ -72,7 +72,7 @@ export function FAQScreen() {
             <div className="space-y-2 text-xs text-v-slate dark:text-slate-300 border-t border-slate-100 dark:border-v-night-border pt-3">
               <div className="flex items-start space-x-2">
                 <MapPin className="w-4 h-4 text-v-blue dark:text-sky-300 shrink-0 mt-0.5" />
-                <span>อาคารวิทยบริการ ชั้น 2 มหาวิทยาลัยนวมินทราธิราช</span>
+                <span>ชั้น B3 อาคารทีปังกรรัศมีโชติ มหาวิทยาลัยนวมินทราธิราช</span>
               </div>
 
               <div className="flex items-center space-x-2">
