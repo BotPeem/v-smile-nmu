@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Volume2, VolumeX, ShieldCheck, Moon, Sun, Home, Stethoscope, Wind, Calendar, HelpCircle, Cloud, Lock } from 'lucide-react';
+import { Volume2, VolumeX, ShieldCheck, Moon, Sun, Home, Stethoscope, Wind, Calendar, HelpCircle, Lock } from 'lucide-react';
 import { TabType } from './BottomNav';
 
 interface HeaderProps {
@@ -28,9 +28,11 @@ export function Header({ currentTab, onSelectTab, isDarkMode, onToggleDarkMode }
           onClick={() => onSelectTab('home')} 
           className="flex items-center space-x-2.5 cursor-pointer active:scale-95 transition-transform"
         >
-          <div className="w-9 h-9 rounded-full bg-v-sky/50 dark:bg-sky-500/20 flex items-center justify-center shadow-xs border border-v-blue/20 dark:border-sky-400/30 text-v-blue dark:text-sky-300 transition-colors">
-            <Cloud className="w-5 h-5 fill-white dark:fill-sky-100" />
-          </div>
+          <img 
+            src="/v-smile-icon.png" 
+            alt="V-Smile Icon" 
+            className="w-9 h-9 rounded-full object-cover shadow-xs border border-v-blue/20 dark:border-sky-400/30"
+          />
           <div>
             <div className="flex items-center space-x-1.5">
               <span className="font-bold text-lg text-v-blue dark:text-sky-300 tracking-tight">V-Smile</span>

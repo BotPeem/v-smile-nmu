@@ -13,6 +13,12 @@ import { AssessmentResult } from './types/assessment';
 
 function getInitialTab(): TabType {
   if (typeof window !== 'undefined') {
+    const params = new URLSearchParams(window.location.search);
+    const tabParam = params.get('tab')?.toLowerCase();
+    const validTabs: TabType[] = ['home', 'assessment', 'relief', 'booking', 'faq', 'admin'];
+    if (tabParam && validTabs.includes(tabParam as TabType)) {
+      return tabParam as TabType;
+    }
     const hash = window.location.hash.toLowerCase();
     const path = window.location.pathname.toLowerCase();
     if (hash === '#admin' || path === '/admin') {
