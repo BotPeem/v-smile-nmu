@@ -38,7 +38,7 @@ export function HomeScreen({ onStartAssessment, onOpenRelief, onOpenBooking }: H
       {/* Top Row: Hero + Mood Pulse (2 columns on Desktop) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
         {/* 1. Hero Greeting Card */}
-        <div className="lg:col-span-7 bg-gradient-to-br from-v-sun via-[#FFFDF0] to-white dark:from-[#322C4D] dark:via-[#262B47] dark:to-v-night-surface rounded-squircle-lg p-5 md:p-6 border-2 border-v-yellow/30 dark:border-amber-400/30 shadow-cute dark:shadow-cute-night relative overflow-hidden flex flex-col justify-center transition-colors">
+        <div className="lg:col-span-7 bg-gradient-to-br from-v-sun via-[#FFFDF0] to-white dark:from-[#262E52] dark:via-[#222845] dark:to-v-night-surface rounded-squircle-lg p-5 md:p-6 border-2 border-v-yellow/30 dark:border-sky-400/25 shadow-cute dark:shadow-cute-night relative overflow-hidden flex flex-col justify-center transition-colors">
           <div className="flex items-center space-x-3 md:space-x-5">
             <div className="shrink-0 -ml-1">
               <Mascot state="welcome" size={96} />
@@ -187,14 +187,14 @@ export function HomeScreen({ onStartAssessment, onOpenRelief, onOpenBooking }: H
 
         <button
           onClick={onOpenBooking}
-          className="bg-gradient-to-br from-v-sun to-white dark:from-amber-500/15 dark:to-v-night-surface p-3.5 md:p-4 rounded-2xl border border-v-yellow/20 dark:border-amber-400/30 shadow-sm flex items-center space-x-3 text-left active:scale-95 transition-all hover:shadow-md"
+          className="bg-gradient-to-br from-v-sun to-white dark:from-sky-500/15 dark:to-v-night-surface p-3.5 md:p-4 rounded-2xl border border-v-yellow/20 dark:border-sky-400/30 shadow-sm flex items-center space-x-3 text-left active:scale-95 transition-all hover:shadow-md"
         >
-          <div className="w-10 h-10 md:w-11 md:h-11 rounded-xl bg-v-yellow dark:bg-amber-500 text-white flex items-center justify-center shadow-sm shrink-0">
+          <div className="w-10 h-10 md:w-11 md:h-11 rounded-xl bg-v-yellow dark:bg-sky-500 text-white flex items-center justify-center shadow-sm shrink-0">
             <Calendar className="w-5 h-5" />
           </div>
           <div>
             <h4 className="text-xs md:text-sm font-bold text-v-slate-dark dark:text-[#FFFBF2]">นัดหมายปรึกษา</h4>
-            <p className="text-[10px] md:text-xs text-v-yellow dark:text-amber-300 font-medium">ศูนย์ศุภระ ม.นวมินทราธิราช</p>
+            <p className="text-[10px] md:text-xs text-v-yellow dark:text-sky-300 font-medium">ศูนย์ศุภระ ม.นวมินทราธิราช</p>
           </div>
         </button>
       </div>

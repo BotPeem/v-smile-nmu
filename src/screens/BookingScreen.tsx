@@ -1,43 +1,129 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Mascot } from '../components/Mascot';
 import { Button } from '../components/Button';
-import { Phone, Building, Video, CheckCircle, ArrowLeft, ShieldCheck, MapPin, Calendar, User, Clock } from 'lucide-react';
+import { supabase, isSupabaseConfigured } from '../lib/supabase';
+import { Phone, Building, Video, CheckCircle, ArrowLeft, ShieldCheck, MapPin, Calendar, User, Clock, Loader2, AlertCircle } from 'lucide-react';
 
 interface BookingScreenProps {
   onBack?: () => void;
   isHighRisk?: boolean;
 }
 
+const THAI_DAYS = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
+const THAI_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+
+function getUpcomingWeekdays(count = 4): string[] {
+  const result: string[] = [];
+  const d = new Date();
+  d.setDate(d.getDate() + 1); // Start from tomorrow
+  while (result.length < count) {
+    const day = d.getDay();
+    if (day !== 0 && day !== 6) {
+      result.push(`${THAI_DAYS[day]} ${d.getDate()} ${THAI_MONTHS[d.getMonth()]}`);
+    }
+    d.setDate(d.getDate() + 1);
+  }
+  return result;
+}
+
 export function BookingScreen({ onBack, isHighRisk = false }: BookingScreenProps) {
+  const dates = useMemo(() => getUpcomingWeekdays(4), []);
+  const slots = useMemo(() => ['09:00 - 10:00', '10:30 - 11:30', '13:30 - 14:30', '15:00 - 16:00'], []);
+
   const [channel, setChannel] = useState<'onsite' | 'online'>('onsite');
-  const [selectedDate, setSelectedDate] = useState('จ. 28 พ.ย.');
-  const [selectedSlot, setSelectedSlot] = useState('09:00 - 10:00');
+  const [selectedDate, setSelectedDate] = useState(dates[0]);
+  const [selectedSlot, setSelectedSlot] = useState(slots[0]);
+  const [bookedSlots, setBookedSlots] = useState<string[]>([]);
+  const [loadingSlots, setLoadingSlots] = useState(false);
+
   const [nickname, setNickname] = useState('');
   const [contact, setContact] = useState('');
   const [note, setNote] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [bookingSuccessCode, setBookingSuccessCode] = useState<string | null>(null);
 
-  const dates = ['จ. 28 พ.ย.', 'อ. 29 พ.ย.', 'พ. 30 พ.ย.', 'พฤ. 1 ธ.ค.'];
-  const slots = ['09:00 - 10:00', '10:30 - 11:30', '13:30 - 14:30', '15:00 - 16:00'];
+  // Fetch already booked slots from Supabase when date or channel changes
+  useEffect(() => {
+    let active = true;
+    async function fetchBookedSlots() {
+      if (!supabase) return;
+      setLoadingSlots(true);
+      try {
+        const { data, error } = await supabase.rpc('get_booked_slots', {
+          target_date: selectedDate,
+          target_channel: channel,
+        });
+        if (!error && Array.isArray(data) && active) {
+          const taken = data.map((row: { time_slot: string }) => row.time_slot);
+          setBookedSlots(taken);
+          // Auto-select first available slot if current selection is taken
+          if (taken.includes(selectedSlot)) {
+            const available = slots.find((s) => !taken.includes(s));
+            if (available) setSelectedSlot(available);
+          }
+        }
+      } catch {
+        // Ignore network errors silently during slot check
+      } finally {
+        if (active) setLoadingSlots(false);
+      }
+    }
+    fetchBookedSlots();
+    return () => { active = false; };
+  }, [selectedDate, channel, slots]);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!nickname.trim() || !contact.trim()) return;
+    if (!nickname.trim() || !contact.trim() || bookedSlots.includes(selectedSlot)) return;
+
+    setIsSubmitting(true);
+    setSubmitError(null);
 
     const refCode = `BK-${Math.floor(1000 + Math.random() * 9000)}`;
-    const bookingData = {
-      refCode,
-      channel,
-      date: selectedDate,
-      slot: selectedSlot,
-      nickname,
-      contact,
-      note,
-      createdAt: new Date().toISOString()
-    };
 
-    localStorage.setItem('v_smile_last_booking', JSON.stringify(bookingData));
-    setBookingSuccessCode(refCode);
+    try {
+      if (supabase) {
+        const { error } = await supabase.from('appointments').insert([
+          {
+            ref_code: refCode,
+            channel,
+            appointment_date: selectedDate,
+            time_slot: selectedSlot,
+            nickname: nickname.trim(),
+            contact: contact.trim(),
+            note: note.trim(),
+            is_high_risk: isHighRisk,
+            status: 'pending',
+          },
+        ]);
+
+        if (error) {
+          throw new Error(error.message);
+        }
+
+        setBookedSlots((prev) => [...prev, selectedSlot]);
+      }
+
+      // Save receipt locally on device
+      localStorage.setItem(
+        'v_smile_last_booking',
+        JSON.stringify({
+          refCode,
+          channel,
+          date: selectedDate,
+          slot: selectedSlot,
+          nickname: nickname.trim(),
+          createdAt: new Date().toISOString(),
+        })
+      );
+
+      setBookingSuccessCode(refCode);
+    } catch {
+      setSubmitError('ไม่สามารถส่งคำขอได้ในขณะนี้ กรุณาลองใหม่อีกครั้ง หรือติดต่อศูนย์ศุภระโดยตรงครับ');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -102,7 +188,7 @@ export function BookingScreen({ onBack, isHighRisk = false }: BookingScreenProps
             </div>
           </div>
 
-          {/* Center Hours Info (Desktop/Tablet helpful context) */}
+          {/* Center Hours Info */}
           <div className="hidden md:block bg-white dark:bg-v-night-surface rounded-2xl p-4 border border-slate-100 dark:border-v-night-border shadow-card space-y-2.5 text-xs text-v-slate dark:text-slate-300">
             <h4 className="font-bold text-v-slate-dark dark:text-[#FFFBF2] flex items-center gap-1.5">
               <Building className="w-4 h-4 text-v-blue dark:text-sky-300" /> ข้อมูลสถานที่ให้บริการ
@@ -112,7 +198,7 @@ export function BookingScreen({ onBack, isHighRisk = false }: BookingScreenProps
               <span>อาคารวิทยบริการ ชั้น 2 มหาวิทยาลัยนวมินทราธิราช</span>
             </div>
             <div className="flex items-center gap-2">
-              <Clock className="w-3.5 h-3.5 text-v-yellow dark:text-amber-300 shrink-0" />
+              <Clock className="w-3.5 h-3.5 text-v-blue dark:text-sky-300 shrink-0" />
               <span>จันทร์ - ศุกร์ เวลา 08:30 - 16:30 น.</span>
             </div>
           </div>
@@ -175,22 +261,37 @@ export function BookingScreen({ onBack, isHighRisk = false }: BookingScreenProps
 
           {/* Time Slot Chips */}
           <div className="space-y-1.5">
-            <label className="text-xs md:text-sm font-bold text-v-slate-dark dark:text-[#FFFBF2] block">เลือกรอบเวลา:</label>
+            <div className="flex items-center justify-between">
+              <label className="text-xs md:text-sm font-bold text-v-slate-dark dark:text-[#FFFBF2]">เลือกรอบเวลา:</label>
+              {loadingSlots && (
+                <span className="text-[10px] text-v-blue dark:text-sky-300 flex items-center gap-1">
+                  <Loader2 className="w-3 h-3 animate-spin" /> กำลังตรวจสอบคิวว่าง...
+                </span>
+              )}
+            </div>
             <div className="grid grid-cols-2 gap-2">
-              {slots.map((s) => (
-                <button
-                  type="button"
-                  key={s}
-                  onClick={() => setSelectedSlot(s)}
-                  className={`py-2 px-2.5 rounded-xl text-xs transition-all border text-center ${
-                    selectedSlot === s
-                      ? 'bg-v-sun dark:bg-amber-400/20 border-v-yellow dark:border-amber-400 text-v-slate-dark dark:text-amber-300 font-bold shadow-xs'
-                      : 'bg-slate-50 dark:bg-v-night-elevated border-slate-200 dark:border-v-night-border text-v-slate dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#333B63] font-medium'
-                  }`}
-                >
-                  {s}
-                </button>
-              ))}
+              {slots.map((s) => {
+                const isTaken = bookedSlots.includes(s);
+                const isSelected = selectedSlot === s && !isTaken;
+                return (
+                  <button
+                    type="button"
+                    key={s}
+                    disabled={isTaken}
+                    onClick={() => setSelectedSlot(s)}
+                    className={`py-2 px-2.5 rounded-xl text-xs transition-all border text-center flex items-center justify-center gap-1.5 ${
+                      isTaken
+                        ? 'bg-slate-100 dark:bg-v-night-bg/60 border-slate-200 dark:border-v-night-border text-slate-400 dark:text-slate-500 line-through cursor-not-allowed'
+                        : isSelected
+                          ? 'bg-v-sky/40 dark:bg-sky-500/25 border-v-blue dark:border-sky-400 text-v-blue dark:text-sky-300 font-bold shadow-xs'
+                          : 'bg-slate-50 dark:bg-v-night-elevated border-slate-200 dark:border-v-night-border text-v-slate dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#333B63] font-medium'
+                    }`}
+                  >
+                    <span>{s}</span>
+                    {isTaken && <span className="text-[10px] no-underline text-rose-400">(เต็ม)</span>}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -240,15 +341,35 @@ export function BookingScreen({ onBack, isHighRisk = false }: BookingScreenProps
             </div>
           </div>
 
-          {/* Submit Button — Clean Text Without Emoji */}
+          {submitError && (
+            <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-400/30 text-xs text-rose-600 dark:text-rose-300 flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{submitError}</span>
+            </div>
+          )}
+
+          {/* Submit Button */}
           <Button
             type="submit"
             variant="primary"
             size="lg"
             fullWidth
+            disabled={isSubmitting || bookedSlots.includes(selectedSlot)}
           >
-            ยืนยันส่งคำขอนัดหมาย
+            {isSubmitting ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" /> กำลังส่งคำขอนัดหมาย...
+              </>
+            ) : (
+              'ยืนยันส่งคำขอนัดหมาย'
+            )}
           </Button>
+
+          {!isSupabaseConfigured && (
+            <p className="text-[10px] text-center text-v-slate-muted dark:text-slate-400">
+              เชื่อมต่อฐานข้อมูล Supabase ได้ทันทีผ่านการตั้งค่า Environment Variables
+            </p>
+          )}
         </form>
       </div>
 
@@ -273,7 +394,7 @@ export function BookingScreen({ onBack, isHighRisk = false }: BookingScreenProps
                 <span><span className="font-semibold text-v-slate-dark dark:text-[#FFFBF2]">สถานที่:</span> {channel === 'onsite' ? 'ศูนย์ศุภระ อาคารวิทยบริการ ชั้น 2' : 'Private Video Call'}</span>
               </p>
               <p className="flex items-center gap-2">
-                <Calendar className="w-3.5 h-3.5 text-v-yellow dark:text-amber-300 shrink-0" />
+                <Calendar className="w-3.5 h-3.5 text-v-blue dark:text-sky-300 shrink-0" />
                 <span><span className="font-semibold text-v-slate-dark dark:text-[#FFFBF2]">วัน-เวลา:</span> {selectedDate} ({selectedSlot})</span>
               </p>
               <p className="flex items-center gap-2">

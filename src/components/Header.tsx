@@ -28,13 +28,13 @@ export function Header({ currentTab, onSelectTab, isDarkMode, onToggleDarkMode }
           onClick={() => onSelectTab('home')} 
           className="flex items-center space-x-2.5 cursor-pointer active:scale-95 transition-transform"
         >
-          <div className="w-9 h-9 rounded-full bg-v-sun dark:bg-amber-400/20 flex items-center justify-center shadow-xs border border-v-yellow/30 dark:border-amber-400/40 text-v-blue dark:text-sky-300">
+          <div className="w-9 h-9 rounded-full bg-v-sky/50 dark:bg-sky-500/20 flex items-center justify-center shadow-xs border border-v-blue/20 dark:border-sky-400/30 text-v-blue dark:text-sky-300 transition-colors">
             <Cloud className="w-5 h-5 fill-white dark:fill-sky-100" />
           </div>
           <div>
             <div className="flex items-center space-x-1.5">
               <span className="font-bold text-lg text-v-blue dark:text-sky-300 tracking-tight">V-Smile</span>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-v-sky dark:bg-sky-500/20 text-v-blue dark:text-sky-300 flex items-center gap-1 border border-v-blue/15 dark:border-sky-400/30">
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-v-sky/70 dark:bg-sky-500/20 text-v-blue dark:text-sky-300 flex items-center gap-1 border border-v-blue/15 dark:border-sky-400/30">
                 <ShieldCheck className="w-3 h-3" /> ศูนย์ศุภระ NMU
               </span>
             </div>
@@ -66,20 +66,20 @@ export function Header({ currentTab, onSelectTab, isDarkMode, onToggleDarkMode }
           })}
         </nav>
 
-        {/* Right Controls: Cozy Night Mode Toggle + Audio Toggle */}
+        {/* Right Controls: Harmonious Night/Day Mode Toggle + Audio Toggle */}
         <div className="flex items-center space-x-2">
           <button
             onClick={onToggleDarkMode}
-            title={isDarkMode ? "สลับเป็นโหมดกลางวันสดใส" : "สลับเป็นโหมดกลางคืนอบอุ่น (Cozy Night)"}
+            title={isDarkMode ? "สลับเป็นโหมดกลางวันสดใส" : "สลับเป็นโหมดกลางคืนอบอุ่น"}
             className={`h-9 px-3 rounded-full flex items-center gap-1.5 text-xs font-bold transition-all active:scale-95 border ${
               isDarkMode
-                ? 'bg-amber-400/20 text-amber-300 border-amber-400/40 hover:bg-amber-400/30'
-                : 'bg-indigo-50 text-indigo-600 border-indigo-200/70 hover:bg-indigo-100'
+                ? 'bg-v-night-elevated text-sky-200 border-v-night-border hover:bg-[#333B63]'
+                : 'bg-slate-100 text-v-slate-dark border-slate-200/80 hover:bg-slate-200'
             }`}
           >
             {isDarkMode ? (
               <>
-                <Sun className="w-4 h-4 text-amber-300" />
+                <Sun className="w-4 h-4 text-sky-300" />
                 <span className="hidden sm:inline">Day</span>
               </>
             ) : (
@@ -95,8 +95,8 @@ export function Header({ currentTab, onSelectTab, isDarkMode, onToggleDarkMode }
             title={muted ? "เปิดเสียงบรรยากาศผ่อนคลาย" : "ปิดเสียง"}
             className={`w-9 h-9 rounded-full flex items-center justify-center transition-all border ${
               muted 
-                ? 'bg-slate-100 dark:bg-v-night-elevated text-slate-400 dark:text-slate-400 border-transparent hover:bg-slate-200 dark:hover:bg-[#333B63]' 
-                : 'bg-v-sun dark:bg-amber-400/20 text-v-yellow dark:text-amber-300 shadow-sm border-v-yellow/40 dark:border-amber-400/40'
+                ? 'bg-slate-100 dark:bg-v-night-elevated text-slate-400 dark:text-slate-400 border-slate-200/60 dark:border-v-night-border hover:bg-slate-200 dark:hover:bg-[#333B63]' 
+                : 'bg-v-sky/50 dark:bg-sky-500/20 text-v-blue dark:text-sky-300 shadow-sm border-v-blue/25 dark:border-sky-400/40'
             }`}
           >
             {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
