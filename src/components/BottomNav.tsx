@@ -1,6 +1,6 @@
 import { Home, Stethoscope, Wind, Calendar, HelpCircle } from 'lucide-react';
 
-export type TabType = 'home' | 'assessment' | 'relief' | 'summary' | 'booking' | 'faq';
+export type TabType = 'home' | 'assessment' | 'relief' | 'summary' | 'booking' | 'faq' | 'admin';
 
 interface BottomNavProps {
   currentTab: TabType;

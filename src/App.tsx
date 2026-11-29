@@ -7,11 +7,23 @@ import { ReliefScreen } from './screens/ReliefScreen';
 import { SummaryCardScreen } from './screens/SummaryCardScreen';
 import { BookingScreen } from './screens/BookingScreen';
 import { FAQScreen } from './screens/FAQScreen';
+import { AdminScreen } from './screens/AdminScreen';
 import { DimensionKey } from './data/assessments';
 import { AssessmentResult } from './types/assessment';
 
+function getInitialTab(): TabType {
+  if (typeof window !== 'undefined') {
+    const hash = window.location.hash.toLowerCase();
+    const path = window.location.pathname.toLowerCase();
+    if (hash === '#admin' || path === '/admin') {
+      return 'admin';
+    }
+  }
+  return 'home';
+}
+
 export default function App() {
-  const [currentTab, setCurrentTab] = useState<TabType>('home');
+  const [currentTab, setCurrentTab] = useState<TabType>(getInitialTab);
   const [selectedDimension, setSelectedDimension] = useState<DimensionKey | undefined>(undefined);
   const [lastResult, setLastResult] = useState<AssessmentResult | null>(null);
   const [isDarkMode, setIsDarkMode] = useState<boolean>(() => {
@@ -29,6 +41,16 @@ export default function App() {
     localStorage.setItem('v_smile_night_mode', String(isDarkMode));
   }, [isDarkMode]);
 
+  useEffect(() => {
+    const handleHashChange = () => {
+      if (window.location.hash.toLowerCase() === '#admin') {
+        setCurrentTab('admin');
+      }
+    };
+    window.addEventListener('hashchange', handleHashChange);
+    return () => window.removeEventListener('hashchange', handleHashChange);
+  }, []);
+
   const handleStartAssessment = (dimension?: DimensionKey) => {
     setSelectedDimension(dimension);
     setCurrentTab('assessment');
@@ -44,6 +66,11 @@ export default function App() {
   const handleSelectTab = (tab: TabType) => {
     if (tab === 'assessment') {
       setSelectedDimension(undefined);
+    }
+    if (tab === 'admin') {
+      window.history.replaceState(null, '', '#admin');
+    } else if (window.location.hash === '#admin') {
+      window.history.replaceState(null, '', window.location.pathname);
     }
     setCurrentTab(tab);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -98,6 +125,10 @@ export default function App() {
 
         {currentTab === 'faq' && (
           <FAQScreen />
+        )}
+
+        {currentTab === 'admin' && (
+          <AdminScreen onBack={() => handleSelectTab('home')} />
         )}
       </main>
 

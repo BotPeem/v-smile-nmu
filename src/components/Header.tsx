@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Volume2, VolumeX, ShieldCheck, Moon, Sun, Home, Stethoscope, Wind, Calendar, HelpCircle, Cloud } from 'lucide-react';
+import { Volume2, VolumeX, ShieldCheck, Moon, Sun, Home, Stethoscope, Wind, Calendar, HelpCircle, Cloud, Lock } from 'lucide-react';
 import { TabType } from './BottomNav';
 
 interface HeaderProps {
@@ -100,6 +100,18 @@ export function Header({ currentTab, onSelectTab, isDarkMode, onToggleDarkMode }
             }`}
           >
             {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+          </button>
+
+          <button
+            onClick={() => onSelectTab('admin')}
+            title="ระบบจัดการนัดหมาย (สำหรับเจ้าหน้าที่)"
+            className={`w-9 h-9 rounded-full flex items-center justify-center transition-all border ${
+              currentTab === 'admin'
+                ? 'bg-v-blue dark:bg-sky-500 text-white border-v-blue dark:border-sky-400 shadow-sm'
+                : 'bg-slate-100 dark:bg-v-night-elevated text-slate-400 dark:text-slate-400 border-slate-200/60 dark:border-v-night-border hover:text-v-blue dark:hover:text-sky-300'
+            }`}
+          >
+            <Lock className="w-4 h-4" />
           </button>
         </div>
       </div>

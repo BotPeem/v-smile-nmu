@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { Mascot } from '../components/Mascot';
 import { Button } from '../components/Button';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
-import { Phone, Building, Video, CheckCircle, ArrowLeft, ShieldCheck, MapPin, Calendar, User, Clock, Loader2, AlertCircle } from 'lucide-react';
+import { Phone, Building, CheckCircle, ArrowLeft, ShieldCheck, MapPin, Calendar, User, Clock, Loader2, AlertCircle } from 'lucide-react';
 
 interface BookingScreenProps {
   onBack?: () => void;
@@ -15,7 +15,7 @@ const THAI_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.
 function getUpcomingWeekdays(count = 4): string[] {
   const result: string[] = [];
   const d = new Date();
-  d.setDate(d.getDate() + 1); // Start from tomorrow
+  d.setDate(d.getDate() + 1);
   while (result.length < count) {
     const day = d.getDay();
     if (day !== 0 && day !== 6) {
@@ -30,7 +30,7 @@ export function BookingScreen({ onBack, isHighRisk = false }: BookingScreenProps
   const dates = useMemo(() => getUpcomingWeekdays(4), []);
   const slots = useMemo(() => ['09:00 - 10:00', '10:30 - 11:30', '13:30 - 14:30', '15:00 - 16:00'], []);
 
-  const [channel, setChannel] = useState<'onsite' | 'online'>('onsite');
+  const channel = 'onsite' as const;
   const [selectedDate, setSelectedDate] = useState(dates[0]);
   const [selectedSlot, setSelectedSlot] = useState(slots[0]);
   const [bookedSlots, setBookedSlots] = useState<string[]>([]);
@@ -43,7 +43,7 @@ export function BookingScreen({ onBack, isHighRisk = false }: BookingScreenProps
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [bookingSuccessCode, setBookingSuccessCode] = useState<string | null>(null);
 
-  // Fetch already booked slots from Supabase when date or channel changes
+  // Fetch already booked slots from Supabase when date changes
   useEffect(() => {
     let active = true;
     async function fetchBookedSlots() {
@@ -57,7 +57,6 @@ export function BookingScreen({ onBack, isHighRisk = false }: BookingScreenProps
         if (!error && Array.isArray(data) && active) {
           const taken = data.map((row: { time_slot: string }) => row.time_slot);
           setBookedSlots(taken);
-          // Auto-select first available slot if current selection is taken
           if (taken.includes(selectedSlot)) {
             const available = slots.find((s) => !taken.includes(s));
             if (available) setSelectedSlot(available);
@@ -71,7 +70,7 @@ export function BookingScreen({ onBack, isHighRisk = false }: BookingScreenProps
     }
     fetchBookedSlots();
     return () => { active = false; };
-  }, [selectedDate, channel, slots]);
+  }, [selectedDate, slots]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -106,17 +105,22 @@ export function BookingScreen({ onBack, isHighRisk = false }: BookingScreenProps
       }
 
       // Save receipt locally on device
-      localStorage.setItem(
-        'v_smile_last_booking',
-        JSON.stringify({
-          refCode,
-          channel,
-          date: selectedDate,
-          slot: selectedSlot,
-          nickname: nickname.trim(),
-          createdAt: new Date().toISOString(),
-        })
-      );
+      const localRecord = {
+        refCode,
+        channel,
+        date: selectedDate,
+        slot: selectedSlot,
+        nickname: nickname.trim(),
+        contact: contact.trim(),
+        note: note.trim(),
+        isHighRisk,
+        status: 'pending',
+        createdAt: new Date().toISOString(),
+      };
+      localStorage.setItem('v_smile_last_booking', JSON.stringify(localRecord));
+
+      const existingLocal = JSON.parse(localStorage.getItem('v_smile_local_appointments') || '[]');
+      localStorage.setItem('v_smile_local_appointments', JSON.stringify([localRecord, ...existingLocal]));
 
       setBookingSuccessCode(refCode);
     } catch {
@@ -189,13 +193,13 @@ export function BookingScreen({ onBack, isHighRisk = false }: BookingScreenProps
           </div>
 
           {/* Center Hours Info */}
-          <div className="hidden md:block bg-white dark:bg-v-night-surface rounded-2xl p-4 border border-slate-100 dark:border-v-night-border shadow-card space-y-2.5 text-xs text-v-slate dark:text-slate-300">
+          <div className="bg-white dark:bg-v-night-surface rounded-2xl p-4 border border-slate-100 dark:border-v-night-border shadow-card space-y-2.5 text-xs text-v-slate dark:text-slate-300">
             <h4 className="font-bold text-v-slate-dark dark:text-[#FFFBF2] flex items-center gap-1.5">
-              <Building className="w-4 h-4 text-v-blue dark:text-sky-300" /> ข้อมูลสถานที่ให้บริการ
+              <Building className="w-4 h-4 text-v-blue dark:text-sky-300" /> สถานที่และเวลาให้บริการ
             </h4>
             <div className="flex items-start gap-2">
               <MapPin className="w-3.5 h-3.5 text-v-mint dark:text-emerald-300 shrink-0 mt-0.5" />
-              <span>อาคารวิทยบริการ ชั้น 2 มหาวิทยาลัยนวมินทราธิราช</span>
+              <span>ศูนย์ศุภระ อาคารวิทยบริการ ชั้น 2 มหาวิทยาลัยนวมินทราธิราช</span>
             </div>
             <div className="flex items-center gap-2">
               <Clock className="w-3.5 h-3.5 text-v-blue dark:text-sky-300 shrink-0" />
@@ -206,36 +210,10 @@ export function BookingScreen({ onBack, isHighRisk = false }: BookingScreenProps
 
         {/* Right Column: Booking Form */}
         <form onSubmit={handleSubmit} className="md:col-span-7 bg-white dark:bg-v-night-surface rounded-squircle p-5 md:p-6 border border-slate-100 dark:border-v-night-border shadow-card space-y-4 transition-colors">
-          {/* Channel Selection */}
-          <div className="space-y-1.5">
-            <label className="text-xs md:text-sm font-bold text-v-slate-dark dark:text-[#FFFBF2] block">
-              เลือกรูปแบบการรับคำปรึกษา:
-            </label>
-            <div className="grid grid-cols-2 gap-2 bg-slate-100 dark:bg-v-night-elevated p-1 rounded-2xl">
-              <button
-                type="button"
-                onClick={() => setChannel('onsite')}
-                className={`py-2.5 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
-                  channel === 'onsite'
-                    ? 'bg-white dark:bg-sky-500 text-v-blue dark:text-white shadow-sm'
-                    : 'text-v-slate dark:text-slate-300 hover:text-v-slate-dark dark:hover:text-white'
-                }`}
-              >
-                <Building className="w-3.5 h-3.5" /> ที่ศูนย์ศุภระ (On-site)
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setChannel('online')}
-                className={`py-2.5 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
-                  channel === 'online'
-                    ? 'bg-white dark:bg-sky-500 text-v-blue dark:text-white shadow-sm'
-                    : 'text-v-slate dark:text-slate-300 hover:text-v-slate-dark dark:hover:text-white'
-                }`}
-              >
-                <Video className="w-3.5 h-3.5" /> วิดีโอคอล (Online)
-              </button>
-            </div>
+          {/* Location Header Strip (On-site Only) */}
+          <div className="bg-v-sky/25 dark:bg-sky-500/15 border border-v-sky dark:border-sky-400/25 rounded-2xl p-3 flex items-center gap-2.5 text-xs text-v-blue dark:text-sky-300 font-semibold">
+            <Building className="w-4 h-4 shrink-0" />
+            <span>นัดหมายเข้าพบนักจิตวิทยา ณ ศูนย์ศุภระ อาคารวิทยบริการ ชั้น 2</span>
           </div>
 
           {/* Date Selector Chips */}
@@ -321,7 +299,7 @@ export function BookingScreen({ onBack, isHighRisk = false }: BookingScreenProps
                   required
                   value={contact}
                   onChange={(e) => setContact(e.target.value)}
-                  placeholder="สำหรับส่งลิงก์ยืนยันนัดหมาย"
+                  placeholder="สำหรับแจ้งยืนยันเวลานัดหมาย"
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-v-night-border bg-white dark:bg-v-night-elevated text-xs text-v-slate-dark dark:text-[#FFFBF2] placeholder:text-slate-400 focus:outline-none focus:border-v-blue dark:focus:border-sky-400 focus:ring-1 focus:ring-v-blue"
                 />
               </div>
@@ -391,7 +369,7 @@ export function BookingScreen({ onBack, isHighRisk = false }: BookingScreenProps
             <div className="bg-slate-50 dark:bg-v-night-elevated p-3.5 rounded-2xl text-left text-xs space-y-1.5 text-v-slate dark:text-slate-300 border border-slate-100 dark:border-v-night-border">
               <p className="flex items-center gap-2">
                 <MapPin className="w-3.5 h-3.5 text-v-blue dark:text-sky-300 shrink-0" />
-                <span><span className="font-semibold text-v-slate-dark dark:text-[#FFFBF2]">สถานที่:</span> {channel === 'onsite' ? 'ศูนย์ศุภระ อาคารวิทยบริการ ชั้น 2' : 'Private Video Call'}</span>
+                <span><span className="font-semibold text-v-slate-dark dark:text-[#FFFBF2]">สถานที่:</span> ศูนย์ศุภระ อาคารวิทยบริการ ชั้น 2</span>
               </p>
               <p className="flex items-center gap-2">
                 <Calendar className="w-3.5 h-3.5 text-v-blue dark:text-sky-300 shrink-0" />
