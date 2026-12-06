@@ -1,120 +1,506 @@
-import { AssessmentResult } from '../types/assessment';
+import { AssessmentResult, DimensionKey, DimensionScore } from '../types/assessment';
+
+const FONT_STACK = "'Prompt', 'Noto Sans Thai', 'Inter', system-ui, sans-serif";
+
+const TRIAGE_EXPORT: Record<
+  AssessmentResult['overallTriage'],
+  {
+    label: string;
+    accent: string;
+    bg: string;
+    border: string;
+    text: string;
+  }
+> = {
+  normal: {
+    label: 'สรุปเกณฑ์เบื้องต้น: ปกติ (สุขภาพใจแข็งแรง)',
+    accent: '#10B981',
+    bg: '#ECFDF5',
+    border: '#A7F3D0',
+    text: '#065F46',
+  },
+  mild: {
+    label: 'สรุปเกณฑ์เบื้องต้น: เฝ้าระวังเล็กน้อย (ควรพักผ่อนดูแลใจ)',
+    accent: '#F59E0B',
+    bg: '#FFFBEB',
+    border: '#FDE68A',
+    text: '#92400E',
+  },
+  moderate: {
+    label: 'สรุปเกณฑ์เบื้องต้น: ควรได้รับคำปรึกษาจากผู้เชี่ยวชาญ',
+    accent: '#F97316',
+    bg: '#FFF7ED',
+    border: '#FED7AA',
+    text: '#9A3412',
+  },
+  severe: {
+    label: 'สรุปเกณฑ์เบื้องต้น: ควรได้รับการดูแลเร่งด่วน (พร้อมช่วยเสมอ)',
+    accent: '#F43F5E',
+    bg: '#FFF1F2',
+    border: '#FECDD3',
+    text: '#9F1239',
+  },
+};
+
+const SEVERITY_EXPORT: Record<
+  DimensionScore['severity'],
+  { bar: string; pillBg: string; pillText: string }
+> = {
+  normal: { bar: '#10B981', pillBg: '#ECFDF5', pillText: '#065F46' },
+  mild: { bar: '#F59E0B', pillBg: '#FFFBEB', pillText: '#92400E' },
+  moderate: { bar: '#F97316', pillBg: '#FFF7ED', pillText: '#9A3412' },
+  severe: { bar: '#F43F5E', pillBg: '#FFF1F2', pillText: '#9F1239' },
+};
+
+const DIMENSION_META_EXPORT: Record<DimensionKey, { code: string; hint: string }> = {
+  st5: { code: 'ST-5', hint: 'คะแนน 0-15 (ค่ายิ่งต่ำยิ่งผ่อนคลาย)' },
+  who5: { code: 'WHO-5', hint: 'คะแนน 0-25 (ค่ายิ่งสูงยิ่งสุขภาวะทางใจดี)' },
+  cbi: { code: 'CBI', hint: 'สัดส่วน 0-100% (ค่ายิ่งต่ำยิ่งมีพลังใจ)' },
+  gad7: { code: 'GAD-7', hint: 'คะแนน 0-21 (ค่ายิ่งต่ำยิ่งสงบ)' },
+};
+
+function segmentTextTokens(text: string): string[] {
+  const intlAny = Intl as unknown as {
+    Segmenter?: new (
+      locale: string,
+      options: { granularity: 'word' | 'grapheme' }
+    ) => { segment: (input: string) => Iterable<{ segment: string }> };
+  };
+  if (typeof intlAny.Segmenter === 'function') {
+    const segmenter = new intlAny.Segmenter('th', { granularity: 'word' });
+    return Array.from(segmenter.segment(text), (s) => s.segment);
+  }
+  return text.split(/(\s+)/);
+}
+
+function wrapThaiText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number,
+  maxLines = 3
+): string[] {
+  const tokens = segmentTextTokens(text);
+  const lines: string[] = [];
+  let current = '';
+
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i];
+    const candidate = current + token;
+    if (ctx.measureText(candidate).width <= maxWidth || current.length === 0) {
+      current = candidate;
+    } else {
+      lines.push(current.trim());
+      if (lines.length === maxLines - 1) {
+        const rest = tokens.slice(i).join('').trim();
+        if (rest) lines.push(rest);
+        return lines;
+      }
+      current = token.trimStart();
+    }
+  }
+
+  if (current.trim().length > 0 && lines.length < maxLines) {
+    lines.push(current.trim());
+  }
+
+  return lines.slice(0, maxLines);
+}
+
+function drawMiniCloudMascot(ctx: CanvasRenderingContext2D, cx: number, cy: number) {
+  ctx.save();
+  ctx.translate(cx, cy);
+
+  // Soft shadow underneath cloud
+  ctx.fillStyle = 'rgba(148, 163, 184, 0.22)';
+  ctx.beginPath();
+  ctx.ellipse(0, 26, 26, 5, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Outer sky stroke cloud puffs
+  const drawPuffs = (stroke: boolean) => {
+    const puffs: [number, number, number, number][] = [
+      [0, 3, 25, 20],
+      [-16, 6, 15, 14],
+      [16, 6, 15, 14],
+      [-9, -8, 14, 14],
+      [10, -9, 15, 15],
+    ];
+    for (const [x, y, rx, ry] of puffs) {
+      ctx.beginPath();
+      ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+      if (stroke) {
+        ctx.stroke();
+      } else {
+        ctx.fill();
+      }
+    }
+  };
+
+  ctx.strokeStyle = '#7DD3FC';
+  ctx.lineWidth = 3;
+  drawPuffs(true);
+
+  ctx.fillStyle = '#FFFFFF';
+  drawPuffs(false);
+
+  // Rosy cheeks
+  ctx.fillStyle = 'rgba(244, 63, 94, 0.35)';
+  ctx.beginPath();
+  ctx.ellipse(-13, 8, 5, 3.2, 0, 0, Math.PI * 2);
+  ctx.ellipse(13, 8, 5, 3.2, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Friendly eyes
+  ctx.fillStyle = '#1E293B';
+  ctx.beginPath();
+  ctx.ellipse(-7, 2, 3, 3.8, 0, 0, Math.PI * 2);
+  ctx.ellipse(7, 2, 3, 3.8, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#FFFFFF';
+  ctx.beginPath();
+  ctx.arc(-6, 0.8, 1.1, 0, Math.PI * 2);
+  ctx.arc(8, 0.8, 1.1, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Gentle smile
+  ctx.strokeStyle = '#1E293B';
+  ctx.lineWidth = 2;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-4, 9);
+  ctx.quadraticCurveTo(0, 14, 4, 9);
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+function drawShieldBadge(ctx: CanvasRenderingContext2D, x: number, y: number) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = '#10B981';
+  ctx.beginPath();
+  ctx.moveTo(0, -10);
+  ctx.lineTo(9, -6);
+  ctx.lineTo(9, 1);
+  ctx.quadraticCurveTo(9, 8, 0, 12);
+  ctx.quadraticCurveTo(-9, 8, -9, 1);
+  ctx.lineTo(-9, -6);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.strokeStyle = '#FFFFFF';
+  ctx.lineWidth = 2;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-4, 1);
+  ctx.lineTo(-1, 4);
+  ctx.lineTo(5, -3);
+  ctx.stroke();
+  ctx.restore();
+}
 
 export function generateCardCanvas(result: AssessmentResult): HTMLCanvasElement {
+  const scale = 2; // Crisp Retina 2x PNG
+  const width = 800;
+  const dimCount = result.dimensions.length;
+  const dimBlockHeight = 96;
+  const headerAndSummaryHeight = 368;
+  const footerHeight = 178;
+  const height = headerAndSummaryHeight + dimCount * dimBlockHeight + footerHeight;
+
   const canvas = document.createElement('canvas');
-  const width = 720;
-  const height = 920;
-  canvas.width = width;
-  canvas.height = height;
+  canvas.width = width * scale;
+  canvas.height = height * scale;
 
   const ctx = canvas.getContext('2d');
   if (!ctx) return canvas;
 
-  // 1. Background Fill with subtle rounded border
-  ctx.fillStyle = '#FFFDF9'; // Warm Milk
+  ctx.scale(scale, scale);
+
+  const triage = TRIAGE_EXPORT[result.overallTriage];
+
+  // 1. Warm Pastel Milk Outer Backdrop
+  ctx.fillStyle = '#FFFDF9';
   ctx.fillRect(0, 0, width, height);
 
-  // Card Outer Shadow / Border
+  // Subtle decorative ambient pastel orbs on backdrop
+  ctx.fillStyle = 'rgba(186, 230, 253, 0.25)';
+  ctx.beginPath();
+  ctx.arc(width - 40, 40, 110, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = 'rgba(254, 243, 199, 0.35)';
+  ctx.beginPath();
+  ctx.arc(40, height - 40, 110, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Main White Card Surface with crisp Sky border
+  const pad = 28;
+  const cardW = width - pad * 2;
+  const cardH = height - pad * 2;
+
+  ctx.save();
+  ctx.shadowColor = 'rgba(30, 41, 59, 0.08)';
+  ctx.shadowBlur = 20;
+  ctx.shadowOffsetY = 6;
   ctx.fillStyle = '#FFFFFF';
   ctx.beginPath();
-  ctx.roundRect(30, 30, width - 60, height - 60, 32);
+  ctx.roundRect(pad, pad, cardW, cardH, 28);
   ctx.fill();
-  ctx.lineWidth = 3;
+  ctx.restore();
+
+  ctx.lineWidth = 2.5;
   ctx.strokeStyle = '#BAE6FD';
+  ctx.beginPath();
+  ctx.roundRect(pad, pad, cardW, cardH, 28);
   ctx.stroke();
 
-  // 2. Card Header
+  // Clipped Top Triage Accent Bar
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(pad, pad, cardW, cardH, 28);
+  ctx.clip();
+  ctx.fillStyle = triage.accent;
+  ctx.fillRect(pad, pad, cardW, 10);
+  ctx.restore();
+
+  const innerX = pad + 30;
+  const innerW = cardW - 60;
+
+  // 2. Card Header Meta Row
+  const headerY = pad + 32;
   ctx.fillStyle = '#FEF3C7';
   ctx.beginPath();
-  ctx.roundRect(60, 60, 330, 38, 12);
+  ctx.roundRect(innerX, headerY, 344, 38, 19);
   ctx.fill();
+  ctx.strokeStyle = 'rgba(245, 158, 11, 0.35)';
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
 
-  ctx.fillStyle = '#D97706';
-  ctx.font = 'bold 17px sans-serif';
-  ctx.fillText('ศูนย์ศุภระ ม.นวมินทราธิราช (V-Smile)', 78, 85);
+  ctx.fillStyle = '#92400E';
+  ctx.font = `700 15px ${FONT_STACK}`;
+  ctx.fillText('V-Smile • ศูนย์ศุภระ ม.นวมินทราธิราช', innerX + 18, headerY + 24);
+
+  // Reference ID & Date on Right
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#1E293B';
+  ctx.font = `700 16px ${FONT_STACK}`;
+  ctx.fillText(result.cardId, innerX + innerW, headerY + 17);
 
   ctx.fillStyle = '#64748B';
-  ctx.font = '16px sans-serif';
-  ctx.textAlign = 'right';
-  ctx.fillText(`${result.cardId} | ${result.timestamp}`, width - 60, 85);
+  ctx.font = `500 13px ${FONT_STACK}`;
+  ctx.fillText(`วันที่ประเมิน: ${result.timestamp}`, innerX + innerW, headerY + 35);
   ctx.textAlign = 'left';
 
-  // 3. Affirmation Banner
-  ctx.fillStyle = '#FFF1F2'; // Pastel Rose
+  // Hairline Divider
+  ctx.strokeStyle = '#F1F5F9';
+  ctx.lineWidth = 1.5;
   ctx.beginPath();
-  ctx.roundRect(60, 120, width - 120, 110, 20);
+  ctx.moveTo(innerX, headerY + 52);
+  ctx.lineTo(innerX + innerW, headerY + 52);
+  ctx.stroke();
+
+  // 3. Overall Triage Summary Banner
+  const triageY = headerY + 66;
+  ctx.fillStyle = triage.bg;
+  ctx.beginPath();
+  ctx.roundRect(innerX, triageY, innerW, 54, 16);
+  ctx.fill();
+  ctx.strokeStyle = triage.border;
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  // Status Accent Dot
+  ctx.fillStyle = triage.accent;
+  ctx.beginPath();
+  ctx.arc(innerX + 24, triageY + 27, 7, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = triage.text;
+  ctx.font = `700 16px ${FONT_STACK}`;
+  ctx.fillText(triage.label, innerX + 42, triageY + 33, innerW - 58);
+
+  // 4. Affirmation Banner with Vector Cloud Mascot
+  const affirmY = triageY + 70;
+  const affirmH = 112;
+  ctx.fillStyle = '#FFF5F6';
+  ctx.beginPath();
+  ctx.roundRect(innerX, affirmY, innerW, affirmH, 20);
   ctx.fill();
   ctx.strokeStyle = '#FECDD3';
   ctx.lineWidth = 1.5;
   ctx.stroke();
 
-  ctx.fillStyle = '#F43F5E';
-  ctx.font = 'bold 20px sans-serif';
-  ctx.fillText('น้อง V-Smile ขอมอบกำลังใจให้คุณ', 84, 158);
+  drawMiniCloudMascot(ctx, innerX + 54, affirmY + 54);
 
-  ctx.fillStyle = '#475569';
-  ctx.font = '16px sans-serif';
-  const lines = [
-    result.affirmation.slice(0, 44),
-    result.affirmation.slice(44)
-  ];
-  ctx.fillText(lines[0] || '', 84, 188);
-  if (lines[1]) ctx.fillText(lines[1], 84, 212);
+  const textStartX = innerX + 108;
+  const textMaxW = innerW - 128;
 
-  // 4. Dimensions Scores Header
-  ctx.fillStyle = '#1E293B';
-  ctx.font = 'bold 20px sans-serif';
-  ctx.fillText('ผลการประเมินสุขภาวะทางใจ', 60, 270);
+  ctx.fillStyle = '#BE123C';
+  ctx.font = `700 16px ${FONT_STACK}`;
+  ctx.fillText('น้อง V-Smile ขอมอบกำลังใจให้คุณ', textStartX, affirmY + 34);
 
-  // Draw each dimension meter bar
-  let startY = 300;
-  result.dimensions.forEach((dim) => {
-    // Label Row
-    ctx.fillStyle = '#1E293B';
-    ctx.font = 'bold 18px sans-serif';
-    ctx.fillText(dim.name, 60, startY);
-
-    ctx.fillStyle = dim.badgeColor;
-    ctx.font = 'bold 18px sans-serif';
-    ctx.textAlign = 'right';
-    const scoreStr = dim.key === 'cbi' ? `${dim.percentage}%` : `${dim.rawScore}/${dim.maxScore}`;
-    ctx.fillText(`${scoreStr} (${dim.statusText})`, width - 60, startY);
-    ctx.textAlign = 'left';
-
-    // Track
-    startY += 12;
-    ctx.fillStyle = '#F1F5F9';
-    ctx.beginPath();
-    ctx.roundRect(60, startY, width - 120, 16, 8);
-    ctx.fill();
-
-    // Fill
-    const fillWidth = Math.max(20, ((width - 120) * dim.percentage) / 100);
-    ctx.fillStyle = dim.badgeColor;
-    ctx.beginPath();
-    ctx.roundRect(60, startY, fillWidth, 16, 8);
-    ctx.fill();
-
-    startY += 55;
+  ctx.fillStyle = '#334155';
+  ctx.font = `500 15px ${FONT_STACK}`;
+  const wrappedAffirmation = wrapThaiText(ctx, result.affirmation, textMaxW, 3);
+  wrappedAffirmation.forEach((line, idx) => {
+    ctx.fillText(line, textStartX, affirmY + 60 + idx * 23, textMaxW);
   });
 
-  // 5. Card Footer: Security Stamp & Supara Center Info
-  ctx.fillStyle = '#F8FAFC';
+  // 5. Dimensions Section Header
+  const sectionY = affirmY + affirmH + 34;
+  ctx.fillStyle = '#1E293B';
+  ctx.font = `700 18px ${FONT_STACK}`;
+  ctx.fillText('ผลการประเมินสุขภาวะทางใจ (Pre-Visit Summary)', innerX, sectionY);
+
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#0284C7';
+  ctx.font = `700 13px ${FONT_STACK}`;
+  ctx.fillText(
+    result.isFullCheckup ? 'ประเมินครบ 4 มิติ' : 'ประเมินเฉพาะมิติ',
+    innerX + innerW,
+    sectionY
+  );
+  ctx.textAlign = 'left';
+
+  // 6. Dimension Score Cards
+  let cursorY = sectionY + 18;
+  result.dimensions.forEach((dim) => {
+    const sev = SEVERITY_EXPORT[dim.severity];
+    const meta = DIMENSION_META_EXPORT[dim.key];
+    const scoreStr = dim.key === 'cbi' ? `${dim.percentage}%` : `${dim.rawScore}/${dim.maxScore}`;
+
+    // Sub-card container
+    ctx.fillStyle = '#F8FAFC';
+    ctx.beginPath();
+    ctx.roundRect(innerX, cursorY, innerW, 82, 16);
+    ctx.fill();
+    ctx.strokeStyle = '#E2E8F0';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    // Dimension Code Pill
+    const codeX = innerX + 16;
+    const codeY = cursorY + 14;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath();
+    ctx.roundRect(codeX, codeY, 64, 24, 8);
+    ctx.fill();
+    ctx.strokeStyle = '#CBD5E1';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    ctx.fillStyle = '#475569';
+    ctx.font = `700 12px ${FONT_STACK}`;
+    ctx.textAlign = 'center';
+    ctx.fillText(meta.code, codeX + 32, codeY + 16);
+    ctx.textAlign = 'left';
+
+    // Dimension Title
+    ctx.fillStyle = '#1E293B';
+    ctx.font = `700 16px ${FONT_STACK}`;
+    ctx.fillText(dim.name, codeX + 74, codeY + 18);
+
+    // High-Contrast Score & Status Pill on Right
+    const statusLabel = `${scoreStr} • ${dim.statusText}`;
+    ctx.font = `700 13px ${FONT_STACK}`;
+    const pillTextW = ctx.measureText(statusLabel).width;
+    const pillW = pillTextW + 24;
+    const pillX = innerX + innerW - 16 - pillW;
+
+    ctx.fillStyle = sev.pillBg;
+    ctx.beginPath();
+    ctx.roundRect(pillX, codeY - 1, pillW, 26, 13);
+    ctx.fill();
+    ctx.strokeStyle = sev.bar;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    ctx.fillStyle = sev.pillText;
+    ctx.textAlign = 'right';
+    ctx.fillText(statusLabel, innerX + innerW - 28, codeY + 16);
+    ctx.textAlign = 'left';
+
+    // Visual Progress Meter Bar
+    const barX = innerX + 16;
+    const barY = cursorY + 48;
+    const barW = innerW - 32;
+    const barH = 12;
+
+    ctx.fillStyle = '#E2E8F0';
+    ctx.beginPath();
+    ctx.roundRect(barX, barY, barW, barH, 6);
+    ctx.fill();
+
+    const fillW = Math.max(18, (barW * dim.percentage) / 100);
+    ctx.fillStyle = sev.bar;
+    ctx.beginPath();
+    ctx.roundRect(barX, barY, fillW, barH, 6);
+    ctx.fill();
+
+    // Scale Note & Percentage
+    ctx.fillStyle = '#64748B';
+    ctx.font = `500 11px ${FONT_STACK}`;
+    ctx.fillText(meta.hint, barX, cursorY + 74);
+
+    ctx.textAlign = 'right';
+    ctx.font = `700 11px ${FONT_STACK}`;
+    ctx.fillText(`${dim.percentage}%`, innerX + innerW - 16, cursorY + 74);
+    ctx.textAlign = 'left';
+
+    cursorY += dimBlockHeight;
+  });
+
+  // 7. Footer: Exact Clinic Location, PDPA Stamp & Hotline Strip
+  const footerY = height - pad - 146;
+  ctx.fillStyle = result.needsCrisisHotline ? '#FFF5F6' : '#F8FAFC';
   ctx.beginPath();
-  ctx.roundRect(60, height - 190, width - 120, 110, 18);
+  ctx.roundRect(innerX, footerY, innerW, 122, 18);
   ctx.fill();
-  ctx.strokeStyle = '#E2E8F0';
-  ctx.lineWidth = 1;
+  ctx.strokeStyle = result.needsCrisisHotline ? '#FECDD3' : '#E2E8F0';
+  ctx.lineWidth = 1.5;
   ctx.stroke();
 
-  ctx.fillStyle = '#0284C7';
-  ctx.font = 'bold 16px sans-serif';
-  ctx.fillText('นำการ์ดนี้ไปยื่นที่ "ศูนย์ศุภระ" (ชั้น B3 อาคารทีปังกรรัศมีโชติ)', 80, height - 150);
+  drawShieldBadge(ctx, innerX + 26, footerY + 34);
 
-  ctx.fillStyle = '#64748B';
-  ctx.font = '14px sans-serif';
-  ctx.fillText('ประมวลผลบนเครื่อง 100% ไม่มีการบันทึกคะแนนผูกกับชื่อหรือรหัสประจำตัวตาม PDPA', 80, height - 120);
-  ctx.fillText('สายด่วนสุขภาพจิต 1323 (โทรฟรี 24 ชม.) | ศูนย์ศุภระ: 02-244-3000', 80, height - 98);
+  const footerTextMaxW = innerW - 62;
+  ctx.fillStyle = '#0284C7';
+  ctx.font = `700 14px ${FONT_STACK}`;
+  ctx.fillText(
+    'ยื่นการ์ดนี้ได้ที่ ศูนย์ศุภระ ชั้น B3 อาคารทีปังกรรัศมีโชติ มหาวิทยาลัยนวมินทราธิราช',
+    innerX + 46,
+    footerY + 32,
+    footerTextMaxW
+  );
+
+  ctx.fillStyle = '#475569';
+  ctx.font = `500 12.5px ${FONT_STACK}`;
+  ctx.fillText(
+    'ประมวลผลบนอุปกรณ์ของคุณ 100% ไม่มีการบันทึกคะแนนผูกกับชื่อหรือรหัสประจำตัวตามมาตรฐาน PDPA',
+    innerX + 46,
+    footerY + 55,
+    footerTextMaxW
+  );
+
+  // Hotline Sub-Strip
+  const hotlineY = footerY + 72;
+  ctx.fillStyle = result.needsCrisisHotline ? '#FFE4E6' : '#E0F2FE';
+  ctx.beginPath();
+  ctx.roundRect(innerX + 16, hotlineY, innerW - 32, 34, 10);
+  ctx.fill();
+
+  ctx.fillStyle = result.needsCrisisHotline ? '#9F1239' : '#0369A1';
+  ctx.font = `700 13px ${FONT_STACK}`;
+  ctx.textAlign = 'center';
+  ctx.fillText(
+    'สายด่วนสุขภาพจิต 1323 (โทรฟรี 24 ชม.)  |  ศูนย์ศุภระ (On-site): 02-244-3000',
+    innerX + innerW / 2,
+    hotlineY + 22,
+    innerW - 56
+  );
+  ctx.textAlign = 'left';
 
   return canvas;
 }
