@@ -480,7 +480,25 @@ export function BookingScreen({
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const params = new URLSearchParams(window.location.search);
-    const rescheduleId = params.get('reschedule') || params.get('booking_id');
+    let rescheduleId = params.get('reschedule') || params.get('booking_id');
+
+    // Also unwrap LINE LIFF's `?liff.state=...` when arriving from Card 2's "เลื่อนนัด" button
+    if (!rescheduleId) {
+      const liffState = params.get('liff.state');
+      if (liffState) {
+        try {
+          const decoded = decodeURIComponent(liffState);
+          const fakeUrl = new URL(
+            decoded.startsWith('/') || decoded.startsWith('?') ? decoded : `/${decoded}`,
+            'https://liff.local'
+          );
+          rescheduleId =
+            fakeUrl.searchParams.get('reschedule') || fakeUrl.searchParams.get('booking_id');
+        } catch {
+          // ignore
+        }
+      }
+    }
     if (!rescheduleId) return;
 
     let active = true;

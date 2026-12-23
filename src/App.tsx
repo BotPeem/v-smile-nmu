@@ -14,24 +14,82 @@ import { FAQScreen } from './screens/FAQScreen';
 import { AdminScreen } from './screens/AdminScreen';
 import { DimensionKey } from './data/assessments';
 import { AssessmentResult } from './types/assessment';
+import { initLineLiff } from './lib/liff';
 
-function getInitialTab(): TabType {
-  if (typeof window !== 'undefined') {
-    const params = new URLSearchParams(window.location.search);
-    const tabParam = params.get('tab')?.toLowerCase();
-    const validTabs: TabType[] = ['home', 'assessment', 'relief', 'summary', 'booking', 'faq', 'admin'];
-    if (tabParam && validTabs.includes(tabParam as TabType)) {
-      return tabParam as TabType;
-    }
-    const path = window.location.pathname.toLowerCase();
-    if (params.get('reschedule') || params.get('booking_id') || path === '/reschedule') {
-      return 'booking';
-    }
-    const hash = window.location.hash.toLowerCase();
-    if (hash === '#admin' || path === '/admin') {
-      return 'admin';
+const VALID_TABS: TabType[] = [
+  'home',
+  'assessment',
+  'relief',
+  'summary',
+  'booking',
+  'faq',
+  'admin',
+];
+
+function extractTabFromPathOrQuery(pathname: string, search: string, hash: string): TabType | null {
+  const params = new URLSearchParams(search);
+  const tabParam = params.get('tab')?.toLowerCase();
+  if (tabParam && VALID_TABS.includes(tabParam as TabType)) {
+    return tabParam as TabType;
+  }
+
+  if (params.get('reschedule') || params.get('booking_id')) {
+    return 'booking';
+  }
+
+  const cleanPath = pathname.toLowerCase().replace(/\/+$/, '');
+  const pathMap: Record<string, TabType> = {
+    '/assessment': 'assessment',
+    '/check': 'assessment',
+    '/booking': 'booking',
+    '/reschedule': 'booking',
+    '/relief': 'relief',
+    '/breathing': 'relief',
+    '/faq': 'faq',
+    '/admin': 'admin',
+  };
+  if (pathMap[cleanPath]) {
+    return pathMap[cleanPath];
+  }
+
+  const cleanHash = hash.toLowerCase();
+  if (cleanHash === '#admin') return 'admin';
+  if (cleanHash === '#assessment') return 'assessment';
+  if (cleanHash === '#booking') return 'booking';
+  if (cleanHash === '#relief') return 'relief';
+  if (cleanHash === '#faq') return 'faq';
+
+  return null;
+}
+
+/**
+ * Resolves the target tab from direct query/path/hash OR LINE LIFF's `?liff.state=...` wrapper.
+ * Fixes the classic LIFF Rich Menu issue where `?tab=...` arrives encoded inside `liff.state` on frame 1.
+ */
+function resolveTabFromWindow(): TabType {
+  if (typeof window === 'undefined') return 'home';
+
+  const direct = extractTabFromPathOrQuery(
+    window.location.pathname,
+    window.location.search,
+    window.location.hash
+  );
+  if (direct) return direct;
+
+  // Unwrap LINE LIFF's `liff.state` parameter (e.g. `?liff.state=%3Ftab%3Dbooking` or `%2Fbooking`)
+  const params = new URLSearchParams(window.location.search);
+  const liffState = params.get('liff.state');
+  if (liffState) {
+    try {
+      const decoded = decodeURIComponent(liffState);
+      const fakeUrl = new URL(decoded.startsWith('/') || decoded.startsWith('?') ? decoded : `/${decoded}`, 'https://liff.local');
+      const fromLiff = extractTabFromPathOrQuery(fakeUrl.pathname, fakeUrl.search, fakeUrl.hash);
+      if (fromLiff) return fromLiff;
+    } catch {
+      // ignore malformed liff.state
     }
   }
+
   return 'home';
 }
 
@@ -42,9 +100,30 @@ function scrollPageToTop() {
 }
 
 export default function App() {
-  const [currentTab, setCurrentTab] = useState<TabType>(getInitialTab);
+  const [currentTab, setCurrentTab] = useState<TabType>(resolveTabFromWindow);
   const [selectedDimension, setSelectedDimension] = useState<DimensionKey | undefined>(undefined);
   const [lastResult, setLastResult] = useState<AssessmentResult | null>(null);
+
+  // Pre-initialize LINE LIFF at app startup and re-sync tab after LIFF unwraps `liff.state`
+  useEffect(() => {
+    let active = true;
+    initLineLiff().then(() => {
+      if (!active) return;
+      const resolvedAfterLiff = resolveTabFromWindow();
+      if (resolvedAfterLiff !== 'home') {
+        setCurrentTab((prev) => (prev === 'home' ? resolvedAfterLiff : prev));
+      }
+    });
+
+    const handlePopState = () => {
+      setCurrentTab(resolveTabFromWindow());
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => {
+      active = false;
+      window.removeEventListener('popstate', handlePopState);
+    };
+  }, []);
 
   useEffect(() => {
     // Ensure light theme is always active (Dark mode intentionally removed for mental wellness clarity)
