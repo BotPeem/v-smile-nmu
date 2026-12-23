@@ -1,11 +1,11 @@
 import { metric } from '@vercel/functions';
-import { getSupabaseAdmin } from '../_lib/supabaseAdmin';
+import { getSupabaseAdmin } from '../_lib/supabaseAdmin.js';
 import {
   pushLineMessages,
   resolveLiffBaseUrl,
   resolvePublicBaseUrl,
-} from '../_lib/lineClient';
-import { buildBookingConfirmFlex } from '../_lib/lineFlex';
+} from '../_lib/lineClient.js';
+import { buildBookingConfirmFlex } from '../_lib/lineFlex.js';
 
 interface RescheduleBody {
   bookingId: string;

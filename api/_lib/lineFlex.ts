@@ -1,4 +1,4 @@
-import type { LineMessagePayload } from './lineClient';
+import type { LineMessagePayload } from './lineClient.js';
 
 export const CLINIC_LOCATION_SHORT = 'ศูนย์ศุภระ ชั้น B3 อาคารทีปังกรรัศมีโชติ';
 export const CLINIC_MAPS_URL = 'https://maps.app.goo.gl/X3fiPzpkw4ECQNEUA';

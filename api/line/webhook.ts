@@ -1,11 +1,18 @@
 import { metric } from '@vercel/functions';
-import { getSupabaseAdmin } from '../_lib/supabaseAdmin';
 import {
+  getSupabaseAdmin,
+  getSupabaseServiceKey,
+  getSupabaseUrl,
+} from '../_lib/supabaseAdmin.js';
+import {
+  getLineChannelAccessToken,
+  getLineChannelSecret,
   replyLineMessages,
   resolveLiffBaseUrl,
+  resolvePublicBaseUrl,
   verifyLineSignature,
-} from '../_lib/lineClient';
-import { buildCompactStatusFlex } from '../_lib/lineFlex';
+} from '../_lib/lineClient.js';
+import { buildCompactStatusFlex } from '../_lib/lineFlex.js';
 
 interface LineWebhookEvent {
   type: string;
@@ -24,10 +31,21 @@ interface LineWebhookPayload {
 }
 
 /**
- * GET /api/line/webhook — Health check for LINE Developers Console webhook verification.
+ * GET /api/line/webhook — Health & safe env-readiness check (no secrets exposed).
  */
-export async function GET(): Promise<Response> {
-  return Response.json({ ok: true, service: 'nmu-smile-line-webhook' });
+export async function GET(request: Request): Promise<Response> {
+  return Response.json({
+    ok: true,
+    service: 'nmu-smile-line-webhook',
+    config: {
+      hasSupabaseUrl: Boolean(getSupabaseUrl()),
+      hasSupabaseServiceKey: Boolean(getSupabaseServiceKey()),
+      hasLineAccessToken: Boolean(getLineChannelAccessToken()),
+      hasLineChannelSecret: Boolean(getLineChannelSecret()),
+      publicAppUrl: resolvePublicBaseUrl(request),
+      liffBaseUrl: resolveLiffBaseUrl(request),
+    },
+  });
 }
 
 /**

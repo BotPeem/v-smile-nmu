@@ -1,13 +1,13 @@
 import { metric } from '@vercel/functions';
-import { getSupabaseAdmin, verifyStaffJwt } from '../_lib/supabaseAdmin';
+import { getSupabaseAdmin, verifyStaffJwt } from '../_lib/supabaseAdmin.js';
 import {
   pushLineMessages,
   resolvePublicBaseUrl,
-} from '../_lib/lineClient';
+} from '../_lib/lineClient.js';
 import {
   buildPostVisitEvaluationFlex,
   FlexNextBookingSummary,
-} from '../_lib/lineFlex';
+} from '../_lib/lineFlex.js';
 
 interface CompleteVisitBody {
   appointmentId: string;

@@ -1,12 +1,12 @@
 import { handleSchedule } from '@vercel/schedules';
 import { metric } from '@vercel/functions';
-import { getSupabaseAdmin } from '../_lib/supabaseAdmin';
+import { getSupabaseAdmin } from '../_lib/supabaseAdmin.js';
 import {
   pushLineMessages,
   resolveLiffBaseUrl,
   resolvePublicBaseUrl,
-} from '../_lib/lineClient';
-import { buildReminderFlex } from '../_lib/lineFlex';
+} from '../_lib/lineClient.js';
+import { buildReminderFlex } from '../_lib/lineFlex.js';
 
 function getTodayBangkokIso(): string {
   // 'en-CA' formats deterministically as YYYY-MM-DD

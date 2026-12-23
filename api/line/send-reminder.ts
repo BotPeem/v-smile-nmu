@@ -1,11 +1,11 @@
 import { metric } from '@vercel/functions';
-import { getSupabaseAdmin, verifyStaffJwt } from '../_lib/supabaseAdmin';
+import { getSupabaseAdmin, verifyStaffJwt } from '../_lib/supabaseAdmin.js';
 import {
   pushLineMessages,
   resolveLiffBaseUrl,
   resolvePublicBaseUrl,
-} from '../_lib/lineClient';
-import { buildReminderFlex } from '../_lib/lineFlex';
+} from '../_lib/lineClient.js';
+import { buildReminderFlex } from '../_lib/lineFlex.js';
 
 interface SendReminderBody {
   appointmentId: string;
