@@ -235,7 +235,7 @@ function PhoneScreenContent({ stepId }: { stepId: string }) {
               </div>
               <div className="bg-k-yellow text-k-ink rounded-xl p-2 text-center">
                 <Wind className="w-4 h-4 mx-auto mb-0.5" />
-                <span className="text-[9px] font-extrabold block">ฝึกหายใจ 4-4-4-4</span>
+                <span className="text-[9px] font-extrabold block">มุมพักใจ</span>
               </div>
               <div className="bg-k-blue text-white rounded-xl p-2 text-center">
                 <Calendar className="w-4 h-4 mx-auto mb-0.5" />

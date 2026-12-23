@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { Mascot } from '../components/Mascot';
 import { Button } from '../components/Button';
+import { LineFlexPreview } from '../components/LineFlexPreview';
 import {
   ShieldCheck,
   Lock,
@@ -28,25 +29,56 @@ import {
   Mail,
   MessageSquareText,
   MapPin,
+  MessageCircle,
+  Bell,
+  FileText,
+  CalendarPlus,
+  Sparkles,
+  Star,
 } from 'lucide-react';
 
 interface AdminScreenProps {
   onBack: () => void;
 }
 
-type AppointmentStatus = 'pending' | 'confirmed' | 'completed' | 'cancelled';
+type AppointmentStatus = 'pending' | 'confirmed' | 'completed' | 'cancelled' | 'rescheduled';
 
 interface AppointmentRecord {
   id: string;
   ref_code: string;
   channel: string;
   appointment_date: string;
+  appointment_date_iso?: string | null;
   time_slot: string;
   nickname: string;
   contact: string;
+  affiliation?: string;
+  year_level?: string;
+  preferred_language?: string;
   note: string;
   is_high_risk: boolean;
+  line_user_id?: string | null;
+  is_reminded?: boolean;
+  is_evaluated?: boolean;
+  next_booking_id?: string | null;
   status: AppointmentStatus;
+  created_at: string;
+}
+
+interface VisitNoteRecord {
+  id: string;
+  appointment_id: string;
+  staff_email?: string;
+  note_detail: string;
+  next_appointment_summary?: string;
+  created_at: string;
+}
+
+interface EvaluationRecord {
+  id: string;
+  appointment_id: string;
+  score: number;
+  comment?: string;
   created_at: string;
 }
 
@@ -54,6 +86,37 @@ type FilterType = 'all' | 'high_risk' | AppointmentStatus;
 
 const CLINIC_LOCATION = 'ศูนย์ศุภระ ชั้น B3 อาคารทีปังกรรัศมีโชติ มหาวิทยาลัยนวมินทราธิราช';
 const DAILY_SLOT_CAPACITY = 4;
+const FOLLOWUP_SLOTS = ['09:00 - 10:00', '10:30 - 11:30', '13:30 - 14:30', '15:00 - 16:00'];
+const THAI_DAYS_SHORT = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
+const THAI_MONTHS_SHORT = [
+  'ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.',
+  'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.',
+];
+
+function formatIsoToThaiDisplay(isoDate: string): string {
+  const [y, m, d] = isoDate.split('-').map(Number);
+  if (!y || !m || !d) return isoDate;
+  const dateObj = new Date(y, m - 1, d);
+  const nowYear = new Date().getFullYear();
+  const dayShort = THAI_DAYS_SHORT[dateObj.getDay()];
+  const monthShort = THAI_MONTHS_SHORT[dateObj.getMonth()];
+  const beShort = String((y + 543) % 100);
+  return y === nowYear
+    ? `${dayShort} ${d} ${monthShort}`
+    : `${dayShort} ${d} ${monthShort} ${beShort}`;
+}
+
+function getDefaultFollowUpIso(): string {
+  const d = new Date();
+  d.setDate(d.getDate() + 14);
+  // Shift weekend forward to Monday
+  if (d.getDay() === 6) d.setDate(d.getDate() + 2);
+  if (d.getDay() === 0) d.setDate(d.getDate() + 1);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
 
 export function AdminScreen({ onBack }: AdminScreenProps) {
   const [sessionEmail, setSessionEmail] = useState<string | null>(null);
@@ -68,14 +131,26 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
   const [resetLoading, setResetLoading] = useState(false);
 
   const [appointments, setAppointments] = useState<AppointmentRecord[]>([]);
+  const [visitNotesMap, setVisitNotesMap] = useState<Record<string, VisitNoteRecord>>({});
+  const [evaluationsMap, setEvaluationsMap] = useState<Record<string, EvaluationRecord>>({});
   const [loadingData, setLoadingData] = useState(false);
   const [dataError, setDataError] = useState<string | null>(null);
+  const [actionToast, setActionToast] = useState<string | null>(null);
   const [lastUpdated, setLastUpdated] = useState<string | null>(null);
   const [filter, setFilter] = useState<FilterType>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [showLinePreview, setShowLinePreview] = useState(false);
+
+  // Flow 3: Post-Visit Completion Modal state
+  const [completingAppt, setCompletingAppt] = useState<AppointmentRecord | null>(null);
+  const [visitNoteInput, setVisitNoteInput] = useState('');
+  const [hasNextAppt, setHasNextAppt] = useState(false);
+  const [nextApptIso, setNextApptIso] = useState(getDefaultFollowUpIso);
+  const [nextApptSlot, setNextApptSlot] = useState(FOLLOWUP_SLOTS[0]);
+  const [submittingVisit, setSubmittingVisit] = useState(false);
 
   // Check active Supabase Auth session
   useEffect(() => {
@@ -120,6 +195,29 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
 
       if (error) throw new Error(error.message);
       setAppointments((data as AppointmentRecord[]) || []);
+
+      // Fetch confidential visit notes & 5-level LINE evaluations (gracefully ignore if tables not created yet)
+      const [notesRes, evalsRes] = await Promise.all([
+        supabase.from('visit_notes').select('*').order('created_at', { ascending: false }),
+        supabase.from('evaluations').select('*'),
+      ]);
+
+      if (!notesRes.error && Array.isArray(notesRes.data)) {
+        const nMap: Record<string, VisitNoteRecord> = {};
+        for (const row of notesRes.data as VisitNoteRecord[]) {
+          if (!nMap[row.appointment_id]) nMap[row.appointment_id] = row;
+        }
+        setVisitNotesMap(nMap);
+      }
+
+      if (!evalsRes.error && Array.isArray(evalsRes.data)) {
+        const eMap: Record<string, EvaluationRecord> = {};
+        for (const row of evalsRes.data as EvaluationRecord[]) {
+          eMap[row.appointment_id] = row;
+        }
+        setEvaluationsMap(eMap);
+      }
+
       setLastUpdated(
         new Date().toLocaleTimeString('th-TH', {
           hour: '2-digit',
@@ -228,6 +326,171 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
     }
   };
 
+  const openCompleteVisitModal = (appt: AppointmentRecord) => {
+    setCompletingAppt(appt);
+    setVisitNoteInput(visitNotesMap[appt.id]?.note_detail || '');
+    setHasNextAppt(false);
+    setNextApptIso(getDefaultFollowUpIso());
+    setNextApptSlot(FOLLOWUP_SLOTS[0]);
+    setDataError(null);
+  };
+
+  // Flow 3: Save clinical note + optional follow-up booking + trigger LINE Card #3 (Post-Visit & 5-Level Rating)
+  const handleCompleteVisitSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!supabase || !completingAppt) return;
+
+    setSubmittingVisit(true);
+    setDataError(null);
+    setActionToast(null);
+
+    const nextAppointmentPayload =
+      hasNextAppt && nextApptIso
+        ? {
+            appointmentDate: formatIsoToThaiDisplay(nextApptIso),
+            appointmentDateIso: nextApptIso,
+            timeSlot: nextApptSlot,
+          }
+        : null;
+
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const accessToken = sessionData.session?.access_token;
+
+      let handledViaApi = false;
+      let lineSent = false;
+      let lineReason = '';
+
+      if (accessToken) {
+        try {
+          const res = await fetch('/api/line/complete-visit', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${accessToken}`,
+            },
+            body: JSON.stringify({
+              appointmentId: completingAppt.id,
+              noteDetail: visitNoteInput.trim(),
+              nextAppointment: nextAppointmentPayload,
+            }),
+          });
+          const ct = res.headers.get('content-type') || '';
+          if (ct.includes('application/json')) {
+            const json = await res.json();
+            if (res.ok && json?.ok) {
+              handledViaApi = true;
+              lineSent = Boolean(json.lineSent);
+              lineReason = json.lineReason || '';
+            }
+          }
+        } catch {
+          // Local dev without Vercel API — fallback to direct Supabase update below
+        }
+      }
+
+      if (!handledViaApi) {
+        // Direct Supabase fallback (updates status, saves visit note & creates follow-up booking)
+        let nextBookingId: string | null = null;
+        if (nextAppointmentPayload) {
+          const nextRefCode = `BK-${Math.floor(1000 + Math.random() * 9000)}`;
+          const { data: createdNext } = await supabase
+            .from('appointments')
+            .insert([
+              {
+                ref_code: nextRefCode,
+                channel: completingAppt.channel || 'onsite',
+                appointment_date: nextAppointmentPayload.appointmentDate,
+                appointment_date_iso: nextAppointmentPayload.appointmentDateIso,
+                time_slot: nextAppointmentPayload.timeSlot,
+                nickname: completingAppt.nickname,
+                contact: completingAppt.contact,
+                affiliation: completingAppt.affiliation || '',
+                year_level: completingAppt.year_level || '',
+                preferred_language: completingAppt.preferred_language || 'th',
+                note: `[นัดต่อเนื่องจาก ${completingAppt.ref_code}]`,
+                is_high_risk: Boolean(completingAppt.is_high_risk),
+                line_user_id: completingAppt.line_user_id || null,
+                status: 'pending',
+              },
+            ])
+            .select()
+            .single();
+          nextBookingId = createdNext?.id || null;
+        }
+
+        if (visitNoteInput.trim() || nextAppointmentPayload) {
+          await supabase.from('visit_notes').insert([
+            {
+              appointment_id: completingAppt.id,
+              staff_email: sessionEmail || '',
+              note_detail: visitNoteInput.trim() || '(ไม่มีบันทึกเพิ่มเติม)',
+              next_appointment_summary: nextAppointmentPayload
+                ? `${nextAppointmentPayload.appointmentDate} เวลา ${nextAppointmentPayload.timeSlot} น.`
+                : '',
+            },
+          ]);
+        }
+
+        const { error: updErr } = await supabase
+          .from('appointments')
+          .update({
+            status: 'completed',
+            ...(nextBookingId ? { next_booking_id: nextBookingId } : {}),
+          })
+          .eq('id', completingAppt.id);
+
+        if (updErr) throw new Error(updErr.message);
+      }
+
+      setCompletingAppt(null);
+      await fetchAppointments();
+      setActionToast(
+        lineSent
+          ? 'บันทึกผลการตรวจเรียบร้อย และส่งการ์ดสรุป + แบบประเมิน 5 ระดับเข้าแชท LINE แล้วครับ!'
+          : lineReason
+            ? `บันทึกผลการตรวจเรียบร้อยแล้ว (${lineReason})`
+            : 'บันทึกผลการตรวจและอัปเดตสถานะเรียบร้อยแล้วครับ'
+      );
+    } catch (err) {
+      setDataError(err instanceof Error ? err.message : 'ไม่สามารถบันทึกผลการตรวจได้ กรุณาลองใหม่');
+    } finally {
+      setSubmittingVisit(false);
+    }
+  };
+
+  // Manual trigger for Flow 2 (08:30 AM Reminder Flex Card)
+  const handleSendLineReminder = async (appt: AppointmentRecord) => {
+    if (!supabase) return;
+    setUpdatingId(appt.id);
+    setDataError(null);
+    setActionToast(null);
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const accessToken = sessionData.session?.access_token;
+      const res = await fetch('/api/line/send-reminder', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+        },
+        body: JSON.stringify({ appointmentId: appt.id }),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.ok) {
+        throw new Error(json?.error || 'ส่งการ์ดแจ้งเตือน LINE ไม่สำเร็จ (ตรวจสอบ LINE_CHANNEL_ACCESS_TOKEN บน Vercel)');
+      }
+      setAppointments((prev) =>
+        prev.map((item) => (item.id === appt.id ? { ...item, is_reminded: true } : item))
+      );
+      setActionToast(`ส่งการ์ดแจ้งเตือน 08:30 น. พร้อมปุ่มยืนยัน/เลื่อน/ยกเลิกเข้าแชทคุณ ${appt.nickname} แล้วครับ!`);
+    } catch (err) {
+      setDataError(err instanceof Error ? err.message : 'ไม่สามารถส่งแจ้งเตือน LINE ได้');
+    } finally {
+      setUpdatingId(null);
+    }
+  };
+
   const handleCopyContact = async (id: string, text: string) => {
     try {
       await navigator.clipboard.writeText(text);
@@ -292,6 +555,7 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
       confirmed: appointments.filter((a) => a.status === 'confirmed').length,
       completed: appointments.filter((a) => a.status === 'completed').length,
       cancelled: appointments.filter((a) => a.status === 'cancelled').length,
+      rescheduled: appointments.filter((a) => a.status === 'rescheduled').length,
       highRiskActive: appointments.filter(
         (a) => a.is_high_risk && a.status !== 'completed' && a.status !== 'cancelled'
       ).length,
@@ -307,6 +571,7 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
       confirmed: stats.confirmed,
       completed: stats.completed,
       cancelled: stats.cancelled,
+      rescheduled: stats.rescheduled,
     }),
     [stats]
   );
@@ -378,6 +643,13 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
       dot: 'bg-k-coral',
       bar: 'bg-gray-300',
     },
+    rescheduled: {
+      label: 'เลื่อนนัดแล้ว',
+      bg: 'bg-k-yellow-soft',
+      text: 'text-k-yellow-deep',
+      dot: 'bg-k-yellow',
+      bar: 'bg-k-yellow',
+    },
   };
 
   if (checkingAuth) {
@@ -394,8 +666,8 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
   // LOGIN VIEW (Light-Only Kodomamo Style)
   if (!sessionEmail) {
     return (
-      <div className="w-full max-w-md mx-auto flex flex-col space-y-5 pb-28 lg:pb-16 pt-4 px-4">
-        <div className="flex items-center justify-between">
+      <div className="w-full max-w-2xl mx-auto flex flex-col items-center space-y-5 pb-28 lg:pb-16 pt-4 px-4">
+        <div className="w-full max-w-md flex items-center justify-between">
           <button
             type="button"
             onClick={onBack}
@@ -412,7 +684,7 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
           <div className="w-10" />
         </div>
 
-        <div className="bg-white rounded-squircle-lg border-2 border-k-border shadow-card-clean overflow-hidden">
+        <div className="w-full max-w-md bg-white rounded-squircle-lg border-2 border-k-border shadow-card-clean overflow-hidden">
           <div className="h-2.5 w-full bg-k-blue" />
 
           <div className="p-6 sm:p-7 space-y-5">
@@ -531,7 +803,7 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
               </form>
             )}
 
-            <div className="pt-3 border-t border-k-border text-center space-y-1">
+            <div className="pt-3 border-t border-k-border text-center space-y-2.5">
               <p className="text-[11px] text-k-slate font-semibold flex items-center justify-center gap-1.5">
                 <MapPin className="w-3.5 h-3.5 text-k-blue shrink-0" />
                 <span>ศูนย์ศุภระ ชั้น B3 อาคารทีปังกรรัศมีโชติ</span>
@@ -539,9 +811,23 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
               <p className="text-[10px] text-k-muted">
                 จำกัดการเข้าถึงเฉพาะเจ้าหน้าที่ที่ได้รับสิทธิ์ตามนโยบาย PDPA
               </p>
+              <button
+                type="button"
+                onClick={() => setShowLinePreview((v) => !v)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-k-mint-soft border border-k-mint/40 text-k-mint-deep text-xs font-extrabold hover:bg-k-mint hover:text-white transition-colors"
+              >
+                <MessageCircle className="w-3.5 h-3.5" />
+                {showLinePreview ? 'ซ่อนตัวอย่างการ์ด LINE OA' : 'ดูตัวอย่างการ์ดข้อความ LINE OA (3 แบบ)'}
+              </button>
             </div>
           </div>
         </div>
+
+        {showLinePreview && (
+          <div className="w-full max-w-2xl self-center animate-fadeIn">
+            <LineFlexPreview compact />
+          </div>
+        )}
       </div>
     );
   }
@@ -588,6 +874,18 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
+            onClick={() => setShowLinePreview((v) => !v)}
+            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-extrabold transition-colors ${
+              showLinePreview
+                ? 'bg-k-ink text-white'
+                : 'bg-white/20 hover:bg-white/30 text-white'
+            }`}
+          >
+            <MessageCircle className="w-3.5 h-3.5" />{' '}
+            {showLinePreview ? 'ซ่อนตัวอย่างการ์ด LINE' : 'ตัวอย่างการ์ด LINE OA'}
+          </button>
+          <button
+            type="button"
             onClick={fetchAppointments}
             disabled={loadingData}
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white/20 hover:bg-white/30 text-white text-xs font-extrabold transition-colors disabled:opacity-50"
@@ -607,6 +905,31 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
           </Button>
         </div>
       </div>
+
+      {/* Collapsible Interactive LINE OA Flex Card Preview */}
+      {showLinePreview && (
+        <div className="animate-fadeIn">
+          <LineFlexPreview />
+        </div>
+      )}
+
+      {/* Action Success Toast */}
+      {actionToast && (
+        <div className="p-3.5 rounded-2xl bg-k-mint-soft border-2 border-k-mint/45 text-xs font-extrabold text-k-mint-deep flex items-center justify-between gap-2 animate-fadeIn">
+          <span className="flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+            {actionToast}
+          </span>
+          <button
+            type="button"
+            onClick={() => setActionToast(null)}
+            aria-label="ปิดข้อความ"
+            className="p-1 rounded-lg hover:bg-white/60"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
 
       {/* 2. Interactive Colorful KPI Summary Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
@@ -975,6 +1298,25 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
                             <span className={`w-1.5 h-1.5 rounded-full ${meta.dot}`} />
                             {meta.label}
                           </span>
+
+                          {appt.line_user_id && (
+                            <span className="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-k-mint-soft text-k-mint-deep inline-flex items-center gap-1">
+                              <MessageCircle className="w-3 h-3" /> เชื่อม LINE
+                            </span>
+                          )}
+
+                          {appt.is_reminded && (
+                            <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-k-yellow-soft text-k-yellow-deep inline-flex items-center gap-1">
+                              <Bell className="w-3 h-3" /> เตือน 08:30 แล้ว
+                            </span>
+                          )}
+
+                          {evaluationsMap[appt.id] && (
+                            <span className="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-[#FFF4D2] text-[#B4730A] border border-[#F2C94C]/50 inline-flex items-center gap-1">
+                              <Star className="w-3 h-3 fill-[#F2A91B] text-[#F2A91B]" /> ประเมิน{' '}
+                              {evaluationsMap[appt.id].score}/5
+                            </span>
+                          )}
                         </div>
 
                         <span className="text-[10px] font-semibold text-k-muted tabular-nums">
@@ -1040,8 +1382,27 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
                             <MessageSquareText className="w-4 h-4 text-k-yellow-deep shrink-0 mt-0.5" />
                             <div>
                               <span className="font-extrabold text-k-ink">ข้อความเบื้องต้น: </span>
-                              <span className="font-medium">{appt.note}</span>
+                              <span className="font-medium whitespace-pre-line">{appt.note}</span>
                             </div>
+                          </div>
+                        )}
+
+                        {/* Confidential Staff Clinical Visit Note (PDPA Staff-Only) */}
+                        {visitNotesMap[appt.id] && (
+                          <div className="text-xs text-k-ink bg-k-blue-soft/60 p-3 rounded-2xl border border-k-blue/30 leading-relaxed space-y-1">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-extrabold text-k-blue-deep inline-flex items-center gap-1.5">
+                                <FileText className="w-3.5 h-3.5" /> บันทึกการตรวจ (ความลับเฉพาะเจ้าหน้าที่)
+                              </span>
+                              {visitNotesMap[appt.id].next_appointment_summary && (
+                                <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-white text-k-blue-deep border border-k-blue/30">
+                                  นัดต่อ: {visitNotesMap[appt.id].next_appointment_summary}
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-k-slate font-medium whitespace-pre-line">
+                              {visitNotesMap[appt.id].note_detail}
+                            </p>
                           </div>
                         )}
 
@@ -1049,6 +1410,17 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
                         <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-k-border">
                           {appt.status === 'pending' && (
                             <>
+                              {appt.line_user_id && (
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  disabled={isUpdating}
+                                  onClick={() => handleSendLineReminder(appt)}
+                                  className="text-k-yellow-deep border-k-yellow/50 hover:bg-k-yellow-soft"
+                                >
+                                  <Bell className="w-3.5 h-3.5" /> ส่งเตือน 08:30 (LINE)
+                                </Button>
+                              )}
                               <Button
                                 variant="primary"
                                 size="sm"
@@ -1061,6 +1433,14 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
                                   <CheckCircle2 className="w-3.5 h-3.5" />
                                 )}{' '}
                                 ยืนยันนัด
+                              </Button>
+                              <Button
+                                variant="blue"
+                                size="sm"
+                                disabled={isUpdating}
+                                onClick={() => openCompleteVisitModal(appt)}
+                              >
+                                <FileText className="w-3.5 h-3.5" /> บันทึกและจบการตรวจ
                               </Button>
                               <Button
                                 variant="outline"
@@ -1080,14 +1460,14 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
                                 variant="blue"
                                 size="sm"
                                 disabled={isUpdating}
-                                onClick={() => handleUpdateStatus(appt.id, 'completed')}
+                                onClick={() => openCompleteVisitModal(appt)}
                               >
                                 {isUpdating ? (
                                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
                                 ) : (
                                   <CheckCircle2 className="w-3.5 h-3.5" />
                                 )}{' '}
-                                เสร็จสิ้นการปรึกษา
+                                บันทึกและจบการตรวจ
                               </Button>
                               <Button
                                 variant="outline"
@@ -1153,6 +1533,185 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
           )}
         </div>
       </div>
+      {/* Flow 3: Post-Visit Completion & Follow-Up Booking Modal */}
+      {completingAppt && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="complete-visit-title"
+          className="fixed inset-0 z-[60] bg-k-ink/65 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => !submittingVisit && setCompletingAppt(null)}
+        >
+          <form
+            onSubmit={handleCompleteVisitSubmit}
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-squircle-lg max-w-lg w-full max-h-[92vh] overflow-y-auto p-6 shadow-2xl border-2 border-k-border space-y-5"
+          >
+            <div className="flex items-start justify-between gap-3 pb-3 border-b border-k-border">
+              <div className="flex items-center gap-2.5">
+                <div className="w-10 h-10 rounded-xl bg-k-mint-soft text-k-mint-deep flex items-center justify-center shrink-0">
+                  <FileText className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 id="complete-visit-title" className="text-base font-extrabold text-k-ink">
+                    บันทึกการตรวจและจบการรับบริการ
+                  </h3>
+                  <p className="text-xs text-k-slate font-semibold">
+                    {completingAppt.ref_code} • คุณ{completingAppt.nickname} ({completingAppt.appointment_date})
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={submittingVisit}
+                onClick={() => setCompletingAppt(null)}
+                aria-label="ปิดหน้าต่าง"
+                className="w-8 h-8 rounded-full bg-k-surface text-k-ink flex items-center justify-center hover:bg-k-border/60"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Section 1: Confidential Clinical/Visit Note */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <label
+                  htmlFor="visit-note-textarea"
+                  className="text-xs font-extrabold text-k-ink flex items-center gap-1.5"
+                >
+                  <ShieldCheck className="w-4 h-4 text-k-blue" /> บันทึกรายละเอียดการตรวจ (ความลับเฉพาะเจ้าหน้าที่)
+                </label>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-k-blue-soft text-k-blue-deep">
+                  ไม่ส่งเข้า LINE
+                </span>
+              </div>
+              <textarea
+                id="visit-note-textarea"
+                rows={4}
+                value={visitNoteInput}
+                onChange={(e) => setVisitNoteInput(e.target.value)}
+                placeholder="บันทึกรายละเอียดการให้คำปรึกษา แผนการดูแล หรือข้อสังเกตทางคลินิก (เก็บเป็นความลับในตาราง visit_notes เฉพาะเจ้าหน้าที่ที่ล็อกอินเท่านั้น)..."
+                className="w-full p-3.5 rounded-2xl border-2 border-k-border bg-k-surface text-xs font-medium text-k-ink placeholder:text-k-muted focus:bg-white focus:border-k-blue focus:outline-none resize-none"
+              />
+            </div>
+
+            {/* Section 2: Optional Next Follow-Up Appointment */}
+            <div className="rounded-2xl bg-k-cream/85 border-2 border-k-border p-4 space-y-3.5">
+              <label className="flex items-center justify-between gap-3 cursor-pointer select-none">
+                <div className="flex items-center gap-2">
+                  <CalendarPlus className="w-4 h-4 text-k-blue" />
+                  <div>
+                    <span className="text-xs font-extrabold text-k-ink block">
+                      สร้างนัดหมายครั้งถัดไป (Follow-up)
+                    </span>
+                    <span className="text-[11px] text-k-slate font-medium">
+                      หากเปิดไว้ ระบบจะสร้างคิวใหม่ให้อัตโนมัติและแจ้งวันนัดต่อในการ์ด LINE ด้วย
+                    </span>
+                  </div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={hasNextAppt}
+                  onChange={(e) => setHasNextAppt(e.target.checked)}
+                  className="w-5 h-5 accent-[#1EC98F] rounded shrink-0"
+                />
+              </label>
+
+              {hasNextAppt && (
+                <div className="space-y-3 pt-3 border-t border-k-border animate-fadeIn">
+                  <div>
+                    <label
+                      htmlFor="next-appt-date"
+                      className="text-xs font-extrabold text-k-ink block mb-1.5"
+                    >
+                      เลือกวันที่นัดครั้งถัดไป ({formatIsoToThaiDisplay(nextApptIso)})
+                    </label>
+                    <input
+                      id="next-appt-date"
+                      type="date"
+                      value={nextApptIso}
+                      min={new Date().toISOString().slice(0, 10)}
+                      onChange={(e) => setNextApptIso(e.target.value)}
+                      required
+                      className="w-full px-3.5 py-2.5 rounded-xl border-2 border-k-border bg-white text-xs font-bold text-k-ink focus:border-k-blue focus:outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <span className="text-xs font-extrabold text-k-ink block mb-1.5">
+                      เลือกช่วงเวลานัดต่อ
+                    </span>
+                    <div className="grid grid-cols-2 gap-2">
+                      {FOLLOWUP_SLOTS.map((slot) => {
+                        const selected = nextApptSlot === slot;
+                        return (
+                          <button
+                            key={slot}
+                            type="button"
+                            onClick={() => setNextApptSlot(slot)}
+                            className={`py-2 px-3 rounded-xl text-xs font-extrabold border-2 transition-all ${
+                              selected
+                                ? 'bg-k-blue text-white border-k-blue shadow-xs'
+                                : 'bg-white text-k-ink border-k-border hover:border-k-blue/50'
+                            }`}
+                          >
+                            {slot} น.
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Info Box about instant LINE Card #3 Push */}
+            <div className="rounded-2xl bg-k-mint-soft border border-k-mint/40 p-3.5 flex items-start gap-2.5 text-xs text-k-mint-deep">
+              <Sparkles className="w-4 h-4 shrink-0 mt-0.5" />
+              <div className="space-y-0.5">
+                <p className="font-extrabold">
+                  {completingAppt.line_user_id
+                    ? 'พร้อมส่งการ์ด LINE สรุปหลังตรวจ + แบบประเมินน้องฟุกุ 5 ระดับทันที'
+                    : 'นัดหมายนี้ยังไม่ได้เชื่อม LINE User ID (จะบันทึกเฉพาะฐานข้อมูล)'}
+                </p>
+                <p className="text-[11px] font-medium text-k-ink/75">
+                  ทันทีที่กดยืนยัน ระบบจะเปลี่ยนสถานะเป็นเสร็จสิ้น{hasNextAppt ? ' สร้างคิวนัดครั้งถัดไป' : ''} และส่งการ์ดขอบคุณพร้อมไอคอนน้องฟุกุ 1–5 ให้ผู้รับบริการกดประเมินในแชท LINE ได้ทันที
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+              <Button
+                type="button"
+                variant="outline"
+                size="md"
+                fullWidth
+                disabled={submittingVisit}
+                onClick={() => setCompletingAppt(null)}
+              >
+                ยกเลิก
+              </Button>
+              <Button
+                type="submit"
+                variant="primary"
+                size="md"
+                fullWidth
+                disabled={submittingVisit}
+              >
+                {submittingVisit ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" /> กำลังบันทึกและส่ง LINE...
+                  </>
+                ) : (
+                  <>
+                    <CheckCircle2 className="w-4 h-4" /> ยืนยันจบการตรวจและส่งการ์ด
+                  </>
+                )}
+              </Button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

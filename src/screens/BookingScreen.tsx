@@ -4,6 +4,7 @@ import { Button } from '../components/Button';
 import { ThemeSelect, ThemeSelectOption } from '../components/ThemeSelect';
 import { ThaiFlagCircle, EnglishDualFlagCircles } from '../components/FlagIcons';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
+import { initLineLiff, LiffContextState } from '../lib/liff';
 import { AssessmentResult } from '../types/assessment';
 import { DIMENSIONS_INFO } from '../data/assessments';
 import {
@@ -34,6 +35,7 @@ import {
   GraduationCap,
   Globe,
   Info,
+  MessageCircle,
 } from 'lucide-react';
 
 interface BookingScreenProps {
@@ -62,6 +64,21 @@ interface ConfirmedReceipt {
   yearLevel: string;
   language: LanguageChoice;
   isHighRisk: boolean;
+  lineSent?: boolean;
+  isRescheduled?: boolean;
+}
+
+interface RescheduleBookingSummary {
+  id: string;
+  ref_code: string;
+  appointment_date: string;
+  appointment_date_iso?: string | null;
+  time_slot: string;
+  nickname: string;
+  affiliation?: string;
+  year_level?: string;
+  preferred_language?: string;
+  status: string;
 }
 
 const THAI_DAYS = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
@@ -434,6 +451,61 @@ export function BookingScreen({
   const [confirmedReceipt, setConfirmedReceipt] = useState<ConfirmedReceipt | null>(null);
   const [copiedRef, setCopiedRef] = useState(false);
 
+  // LINE LIFF context (captures lineUserId silently when opened from LINE OA)
+  const [liffState, setLiffState] = useState<LiffContextState>({
+    ready: false,
+    isInLineClient: false,
+    isLoggedIn: false,
+    lineUserId: null,
+    displayName: null,
+    pictureUrl: null,
+    isFriend: null,
+  });
+
+  // Reschedule mode (?reschedule=<uuid> or ?booking_id=<uuid> from LINE Flex Card buttons)
+  const [rescheduleTarget, setRescheduleTarget] = useState<RescheduleBookingSummary | null>(null);
+  const [loadingReschedule, setLoadingReschedule] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    initLineLiff().then((state) => {
+      if (active) setLiffState(state);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const rescheduleId = params.get('reschedule') || params.get('booking_id');
+    if (!rescheduleId) return;
+
+    let active = true;
+    setLoadingReschedule(true);
+    fetch(`/api/bookings/reschedule?id=${encodeURIComponent(rescheduleId)}`)
+      .then((res) => res.json())
+      .then((json) => {
+        if (!active) return;
+        if (json?.ok && json.appointment) {
+          setRescheduleTarget(json.appointment as RescheduleBookingSummary);
+        }
+      })
+      .catch(() => {
+        // ignore outside Vercel API
+      })
+      .finally(() => {
+        if (active) setLoadingReschedule(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const isRescheduleMode = Boolean(rescheduleTarget);
+
   const selectedDate = selectedDateObj.value;
   const isCustomDateSelected = !quickDates.some((d) => d.isoKey === selectedDateObj.isoKey);
   const requiresYearLevel = Boolean(affiliation) && affiliation !== 'บุคลากร';
@@ -587,6 +659,56 @@ export function BookingScreen({
     e.preventDefault();
     setAttemptedSubmit(true);
 
+    // ---- RESCHEDULE MODE (from LINE Flex Card "เลื่อนนัด") ----
+    if (rescheduleTarget) {
+      if (isSelectedSlotTaken || allSlotsFull) return;
+      setIsSubmitting(true);
+      setSubmitError(null);
+      try {
+        const res = await fetch('/api/bookings/reschedule', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            bookingId: rescheduleTarget.id,
+            appointmentDate: selectedDate,
+            appointmentDateIso: selectedDateObj.isoKey,
+            timeSlot: selectedSlot,
+            lineUserId: liffState.lineUserId,
+          }),
+        });
+        const json = await res.json().catch(() => null);
+        if (!res.ok || !json?.ok) {
+          throw new Error(json?.error || 'ไม่สามารถเลื่อนนัดหมายได้ในขณะนี้');
+        }
+        setBookedSlots((prev) => (prev.includes(selectedSlot) ? prev : [...prev, selectedSlot]));
+        setConfirmedReceipt({
+          refCode: rescheduleTarget.ref_code,
+          date: selectedDate,
+          slot: selectedSlot,
+          nickname: rescheduleTarget.nickname,
+          contact: 'ยืนยันผ่านบัญชี LINE OA',
+          affiliation: rescheduleTarget.affiliation || '-',
+          yearLevel: rescheduleTarget.year_level || '',
+          language: rescheduleTarget.preferred_language === 'en' ? 'en' : 'th',
+          isHighRisk: false,
+          lineSent: Boolean(json.lineSent),
+          isRescheduled: true,
+        });
+        setRescheduleTarget(null);
+        // Clear reschedule query param so reloading starts fresh
+        window.history.replaceState(null, '', `${window.location.pathname}?tab=booking`);
+      } catch (err) {
+        setSubmitError(
+          err instanceof Error
+            ? err.message
+            : 'ไม่สามารถเลื่อนนัดหมายได้ในขณะนี้ กรุณาลองใหม่อีกครั้งหรือโทร 02-244-3000 ครับ'
+        );
+      } finally {
+        setIsSubmitting(false);
+      }
+      return;
+    }
+
     if (
       !nickname.trim() ||
       phoneDigits.length < 9 ||
@@ -601,7 +723,6 @@ export function BookingScreen({
     setIsSubmitting(true);
     setSubmitError(null);
 
-    const refCode = `BK-${Math.floor(1000 + Math.random() * 9000)}`;
     const cleanNickname = nickname.trim();
     const cleanPhone = phone.trim();
     const rawNote = note.trim();
@@ -621,33 +742,113 @@ export function BookingScreen({
         : '';
     const cleanNote = [profileMeta, rawNote, attachedSummary].filter(Boolean).join('\n');
 
+    let finalRefCode = `BK-${Math.floor(1000 + Math.random() * 9000)}`;
+    let lineSent = false;
+
     try {
-      if (supabase) {
-        const { error } = await supabase.from('appointments').insert([
-          {
-            ref_code: refCode,
+      // 1. Primary path: Vercel Serverless API (/api/bookings/create) -> bypasses RLS safely & sends LINE Flex Card #1
+      let savedViaApi = false;
+      try {
+        const apiRes = await fetch('/api/bookings/create', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
             channel,
-            appointment_date: selectedDate,
-            time_slot: selectedSlot,
+            appointmentDate: selectedDate,
+            appointmentDateIso: selectedDateObj.isoKey,
+            timeSlot: selectedSlot,
             nickname: cleanNickname,
             contact: cleanPhone,
+            affiliation,
+            yearLevel: requiresYearLevel ? yearLevel : '',
+            preferredLanguage: language,
             note: cleanNote,
-            is_high_risk: isHighRisk,
-            status: 'pending',
-          },
-        ]);
+            isHighRisk,
+            lineUserId: liffState.lineUserId,
+          }),
+        });
 
-        if (error) {
-          throw new Error(error.message);
+        const contentType = apiRes.headers.get('content-type') || '';
+        if (contentType.includes('application/json')) {
+          const apiJson = await apiRes.json();
+          if (apiRes.ok && apiJson?.ok) {
+            savedViaApi = true;
+            finalRefCode = apiJson.refCode || finalRefCode;
+            lineSent = Boolean(apiJson.lineSent);
+          } else if (apiRes.status === 409) {
+            setBookedSlots((prev) => (prev.includes(selectedSlot) ? prev : [...prev, selectedSlot]));
+            throw new Error(apiJson?.error || 'ช่วงเวลานี้มีผู้จองแล้ว กรุณาเลือกเวลาอื่นครับ');
+          }
+          // For 404 (local Vite without /api) or 500 missing server service key, fall through to direct Supabase client
         }
-
-        setBookedSlots((prev) => (prev.includes(selectedSlot) ? prev : [...prev, selectedSlot]));
+      } catch (apiErr) {
+        if (
+          apiErr instanceof Error &&
+          apiErr.message.includes('มีผู้จองแล้ว')
+        ) {
+          throw apiErr;
+        }
+        // Network/local-dev fallback to client Supabase below
       }
 
+      // 2. Fallback path: Direct Supabase client insert (local dev or before SUPABASE_SERVICE_ROLE_KEY is added)
+      if (!savedViaApi && supabase) {
+        const fullPayload = {
+          ref_code: finalRefCode,
+          channel,
+          appointment_date: selectedDate,
+          appointment_date_iso: selectedDateObj.isoKey,
+          time_slot: selectedSlot,
+          nickname: cleanNickname,
+          contact: cleanPhone,
+          affiliation,
+          year_level: requiresYearLevel ? yearLevel : '',
+          preferred_language: language,
+          note: cleanNote,
+          is_high_risk: isHighRisk,
+          line_user_id: liffState.lineUserId,
+          status: 'pending',
+        };
+
+        let { error } = await supabase.from('appointments').insert([fullPayload]);
+
+        // If DB hasn't been migrated with new columns yet, retry with base columns
+        if (error && error.message.toLowerCase().includes('column')) {
+          const retryRes = await supabase.from('appointments').insert([
+            {
+              ref_code: finalRefCode,
+              channel,
+              appointment_date: selectedDate,
+              time_slot: selectedSlot,
+              nickname: cleanNickname,
+              contact: cleanPhone,
+              note: cleanNote,
+              is_high_risk: isHighRisk,
+              status: 'pending',
+            },
+          ]);
+          error = retryRes.error;
+        }
+
+        if (error) {
+          console.error('[BookingScreen] Supabase insert error:', error);
+          const msgLower = error.message.toLowerCase();
+          if (msgLower.includes('row-level security')) {
+            throw new Error(
+              'สิทธิ์ฐานข้อมูล (RLS) ยังไม่อนุญาตให้บันทึก กรุณารันไฟล์ supabase_setup.sql ล่าสุดใน Supabase SQL Editor (หรือเพิ่ม SUPABASE_SERVICE_ROLE_KEY ใน Vercel) ครับ'
+            );
+          }
+          throw new Error(error.message);
+        }
+      }
+
+      setBookedSlots((prev) => (prev.includes(selectedSlot) ? prev : [...prev, selectedSlot]));
+
       const localRecord = {
-        refCode,
+        refCode: finalRefCode,
         channel,
         date: selectedDate,
+        dateIso: selectedDateObj.isoKey,
         slot: selectedSlot,
         nickname: cleanNickname,
         contact: cleanPhone,
@@ -656,6 +857,7 @@ export function BookingScreen({
         language,
         note: cleanNote,
         isHighRisk,
+        lineSent,
         status: 'pending',
         createdAt: new Date().toISOString(),
       };
@@ -665,7 +867,7 @@ export function BookingScreen({
       localStorage.setItem('nmu_smile_local_appointments', JSON.stringify([localRecord, ...existingLocal]));
 
       setConfirmedReceipt({
-        refCode,
+        refCode: finalRefCode,
         date: selectedDate,
         slot: selectedSlot,
         nickname: cleanNickname,
@@ -674,9 +876,16 @@ export function BookingScreen({
         yearLevel: requiresYearLevel ? yearLevel : '',
         language,
         isHighRisk,
+        lineSent,
       });
-    } catch {
-      setSubmitError('ไม่สามารถส่งคำขอได้ในขณะนี้ กรุณาลองใหม่อีกครั้ง หรือโทรติดต่อศูนย์ศุภระ 02-244-3000 ได้เลยครับ');
+    } catch (err) {
+      const detail = err instanceof Error ? err.message : '';
+      console.error('[BookingScreen] Submit failed:', detail);
+      setSubmitError(
+        detail && (detail.includes('RLS') || detail.includes('มีผู้จองแล้ว'))
+          ? detail
+          : 'ไม่สามารถส่งคำขอได้ในขณะนี้ กรุณาลองใหม่อีกครั้ง หรือโทรติดต่อศูนย์ศุภระ 02-244-3000 ได้เลยครับ'
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -865,6 +1074,53 @@ export function BookingScreen({
           noValidate
           className="md:col-span-7 bg-white rounded-squircle-lg p-5 sm:p-6 border-2 border-k-border shadow-card-clean space-y-5"
         >
+          {/* Reschedule Mode Banner (when opened from LINE Flex Card "เลื่อนนัด") */}
+          {loadingReschedule && (
+            <div className="rounded-2xl bg-k-surface border border-k-border p-3.5 flex items-center gap-2 text-xs font-bold text-k-slate">
+              <Loader2 className="w-4 h-4 animate-spin text-k-blue" /> กำลังโหลดข้อมูลนัดหมายเดิม...
+            </div>
+          )}
+
+          {rescheduleTarget && (
+            <div className="rounded-2xl bg-k-yellow-soft border-2 border-k-yellow/60 p-4 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-k-yellow-deep">
+                  <CalendarDays className="w-4 h-4" /> กำลังเลื่อนนัดหมายเดิม ({rescheduleTarget.ref_code})
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRescheduleTarget(null);
+                    window.history.replaceState(null, '', `${window.location.pathname}?tab=booking`);
+                  }}
+                  className="text-[11px] font-bold text-k-slate hover:text-k-ink underline"
+                >
+                  ยกเลิกการเลื่อน
+                </button>
+              </div>
+              <p className="text-xs text-k-ink font-medium">
+                นัดเดิมของคุณ<strong>{rescheduleTarget.nickname}</strong>: {rescheduleTarget.appointment_date} เวลา {rescheduleTarget.time_slot} น. — เลือกวันและเวลาใหม่ด้านล่างแล้วกดยืนยันได้เลยครับ
+              </p>
+            </div>
+          )}
+
+          {/* LINE OA Connection & Add-Friend Status Strip */}
+          {liffState.lineUserId ? (
+            liffState.isFriend === false ? (
+              <div className="rounded-2xl bg-k-yellow-soft/90 border border-k-yellow/55 p-3.5 flex items-start gap-2.5 text-xs text-k-ink">
+                <MessageCircle className="w-4 h-4 text-k-yellow-deep shrink-0 mt-0.5" />
+                <p className="font-medium leading-relaxed">
+                  <strong>อย่าลืมเพิ่มเพื่อน LINE OA ของ NMU-Smile</strong> เพื่อให้น้องฟุกุส่งการ์ดยืนยันนัดหมายและการแจ้งเตือนเวลา 08:30 น. เข้าแชทได้อัตโนมัตินะครับ
+                </p>
+              </div>
+            ) : (
+              <div className="rounded-2xl bg-k-mint-soft border border-k-mint/40 px-3.5 py-2.5 flex items-center gap-2 text-xs font-bold text-k-mint-deep">
+                <MessageCircle className="w-4 h-4 shrink-0" />
+                <span>เชื่อมต่อบัญชี LINE แล้ว · น้องฟุกุจะส่งการ์ดยืนยันนัดหมายเข้าแชททันทีหลังกดจองครับ</span>
+              </div>
+            )
+          ) : null}
+
           {/* On-site Location & Right-to-Care Strip */}
           <div className="bg-k-blue-soft border border-k-blue/25 rounded-2xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div className="flex items-start sm:items-center gap-2.5 text-xs text-k-blue-deep font-bold">
@@ -1052,7 +1308,9 @@ export function BookingScreen({
             </div>
           </section>
 
-          {/* STEP 2: Personal & Anonymous Contact Info */}
+          {/* STEP 2: Personal & Anonymous Contact Info (hidden in Reschedule mode) */}
+          {!isRescheduleMode && (
+          <>
           <section className="space-y-4 pt-4 border-t border-k-border">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2.5">
@@ -1331,6 +1589,8 @@ export function BookingScreen({
           )}
 
           {/* Real-Time Summary Preview Strip */}
+          </>
+          )}
           <div className="rounded-2xl bg-k-surface border-2 border-k-border p-4 space-y-2">
             <div className="flex items-center justify-between gap-2">
               <span className="text-[11px] font-extrabold text-k-blue-deep flex items-center gap-1.5">
@@ -1416,11 +1676,13 @@ export function BookingScreen({
           >
             {isSubmitting ? (
               <>
-                <Loader2 className="w-4 h-4 animate-spin" /> กำลังส่งคำขอนัดหมาย...
+                <Loader2 className="w-4 h-4 animate-spin" />{' '}
+                {isRescheduleMode ? 'กำลังบันทึกการเลื่อนนัด...' : 'กำลังส่งคำขอนัดหมาย...'}
               </>
             ) : (
               <>
-                <CalendarCheck className="w-4 h-4" /> ยืนยันส่งคำขอนัดหมาย
+                <CalendarCheck className="w-4 h-4" />{' '}
+                {isRescheduleMode ? 'ยืนยันเลื่อนนัดหมาย' : 'ยืนยันส่งคำขอนัดหมาย'}
               </>
             )}
           </Button>
@@ -1455,12 +1717,22 @@ export function BookingScreen({
 
             <div className="space-y-1">
               <h3 id="booking-receipt-title" className="text-lg font-extrabold text-k-ink">
-                ส่งคำขอนัดหมายเรียบร้อยแล้ว
+                {confirmedReceipt.isRescheduled
+                  ? 'เลื่อนนัดหมายเรียบร้อยแล้ว'
+                  : 'ส่งคำขอนัดหมายเรียบร้อยแล้ว'}
               </h3>
               <p className="text-xs text-k-slate font-medium">
-                เก็บรหัสอ้างอิงนี้ไว้เพื่อแจ้งเจ้าหน้าที่ในแชท LINE OA หรือในวันเข้าพบนะครับ
+                {confirmedReceipt.lineSent
+                  ? 'น้องฟุกุส่งการ์ดสรุปนัดหมายเข้าแชท LINE OA ของคุณเรียบร้อยแล้วครับ'
+                  : 'เก็บรหัสอ้างอิงนี้ไว้เพื่อแจ้งเจ้าหน้าที่ในแชท LINE OA หรือในวันเข้าพบนะครับ'}
               </p>
             </div>
+
+            {confirmedReceipt.lineSent && (
+              <div className="bg-k-mint-soft border border-k-mint/40 rounded-2xl px-3.5 py-2.5 flex items-center justify-center gap-2 text-xs font-extrabold text-k-mint-deep">
+                <MessageCircle className="w-4 h-4 shrink-0" /> ส่งการ์ดยืนยันเข้าแชท LINE OA แล้ว!
+              </div>
+            )}
 
             {/* 1-Click Copy Ref Code Ticket Box */}
             <div className="bg-k-blue-soft border-2 border-dashed border-k-blue/45 rounded-2xl p-3.5 flex items-center justify-between gap-3">

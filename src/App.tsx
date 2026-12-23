@@ -23,8 +23,11 @@ function getInitialTab(): TabType {
     if (tabParam && validTabs.includes(tabParam as TabType)) {
       return tabParam as TabType;
     }
-    const hash = window.location.hash.toLowerCase();
     const path = window.location.pathname.toLowerCase();
+    if (params.get('reschedule') || params.get('booking_id') || path === '/reschedule') {
+      return 'booking';
+    }
+    const hash = window.location.hash.toLowerCase();
     if (hash === '#admin' || path === '/admin') {
       return 'admin';
     }

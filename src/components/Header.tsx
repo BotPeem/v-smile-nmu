@@ -19,7 +19,7 @@ export function Header({ currentTab, onSelectTab }: HeaderProps) {
 
   const textLinks: { id: TabType; label: string }[] = [
     { id: 'home', label: 'หน้าแรก' },
-    { id: 'relief', label: 'ฝึกหายใจ 4-4-4-4' },
+    { id: 'relief', label: 'มุมพักใจ' },
     { id: 'faq', label: 'คำถามที่พบบ่อย' },
   ];
 

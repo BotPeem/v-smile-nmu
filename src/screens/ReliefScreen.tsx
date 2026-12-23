@@ -48,7 +48,7 @@ export function ReliefScreen({ onBack }: ReliefScreenProps) {
               {modeConfig.badge}
             </span>
             <h1 className="text-xl sm:text-2xl font-extrabold flex items-center gap-2">
-              <Wind className="w-5 h-5" /> กล่องฝึกหายใจคลายเครียด
+              <Wind className="w-5 h-5" /> มุมพักใจ · ฝึกหายใจคลายเครียด
             </h1>
           </div>
         </div>

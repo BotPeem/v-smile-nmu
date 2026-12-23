@@ -453,9 +453,9 @@ export function HomeScreen({
                 <Wind className="w-5 h-5" />
               </div>
               <div className="min-w-0">
-                <h3 className="text-sm font-extrabold text-k-ink">กล่องฝึกหายใจ 4-4-4-4</h3>
+                <h3 className="text-sm font-extrabold text-k-ink">มุมพักใจ</h3>
                 <p className="text-[11px] text-k-mint-deep font-semibold">
-                  ฝึกหายใจพร้อมน้องฟุกุ กดเริ่มเองได้
+                  ฝึกหายใจ 4-4-4-4 & 4-7-8 พร้อมน้องฟุกุ
                 </p>
               </div>
             </button>

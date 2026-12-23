@@ -10,7 +10,7 @@ interface BottomNavProps {
 export function BottomNav({ currentTab, onSelectTab }: BottomNavProps) {
   const tabs: { id: TabType; label: string; icon: typeof Home; featured?: boolean }[] = [
     { id: 'home', label: 'หน้าแรก', icon: Home },
-    { id: 'relief', label: 'ฝึกหายใจ', icon: Wind },
+    { id: 'relief', label: 'มุมพักใจ', icon: Wind },
     { id: 'assessment', label: 'ตรวจใจ', icon: ClipboardCheck, featured: true },
     { id: 'booking', label: 'นัดหมาย', icon: Calendar },
     { id: 'faq', label: 'คำถาม', icon: HelpCircle },

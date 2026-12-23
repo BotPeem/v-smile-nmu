@@ -1,9 +1,26 @@
 {
+  "$schema": "https://openapi.vercel.sh/vercel.json",
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
+  "functions": {
+    "api/schedules/daily-reminder.ts": {
+      "experimentalTriggers": [
+        {
+          "type": "schedule/v1beta"
+        }
+      ]
+    }
+  },
+  "schedules": {
+    "nmu-smile-daily-0830-reminder": {
+      "schedule": "30 8 * * *",
+      "timezone": "Asia/Bangkok",
+      "function": "api/schedules/daily-reminder"
+    }
+  },
   "rewrites": [
     {
-      "source": "/(.*)",
+      "source": "/((?!api/).*)",
       "destination": "/index.html"
     }
   ]
