@@ -33,8 +33,8 @@ export function Button({
     coral: 'bg-k-coral text-white hover:bg-k-coral-deep shadow-sm hover:-translate-y-0.5',
     blue: 'bg-k-blue text-white hover:bg-k-blue-deep shadow-sm hover:-translate-y-0.5',
     yellow: 'bg-k-yellow text-k-ink hover:bg-[#F5AD18] shadow-sm hover:-translate-y-0.5',
-    outline: 'border-2 border-k-ink/15 bg-white text-k-ink hover:border-k-ink/40 hover:bg-k-surface',
-    subtle: 'bg-k-surface text-k-ink hover:bg-gray-200/80 border border-k-border/70',
+    outline: 'border-2 border-k-ink/15 bg-white text-k-ink hover:border-k-ink/40 hover:bg-k-surface shadow-xs',
+    subtle: 'bg-white text-k-ink hover:bg-k-surface border-2 border-k-border shadow-card-clean',
     ghost: 'bg-transparent text-k-slate hover:bg-k-surface hover:text-k-ink',
   };
 

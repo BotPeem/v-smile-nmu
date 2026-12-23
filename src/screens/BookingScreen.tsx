@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Mascot } from '../components/Mascot';
 import { Button } from '../components/Button';
+import { ThemeSelect, ThemeSelectOption } from '../components/ThemeSelect';
+import { ThaiFlagCircle, EnglishDualFlagCircles } from '../components/FlagIcons';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { AssessmentResult } from '../types/assessment';
 import { DIMENSIONS_INFO } from '../data/assessments';
@@ -29,6 +31,9 @@ import {
   ChevronLeft,
   ChevronRight,
   X,
+  GraduationCap,
+  Globe,
+  Info,
 } from 'lucide-react';
 
 interface BookingScreenProps {
@@ -45,12 +50,17 @@ interface WeekdayOption {
   isoKey: string;
 }
 
+type LanguageChoice = 'th' | 'en';
+
 interface ConfirmedReceipt {
   refCode: string;
   date: string;
   slot: string;
   nickname: string;
   contact: string;
+  affiliation: string;
+  yearLevel: string;
+  language: LanguageChoice;
   isHighRisk: boolean;
 }
 
@@ -63,6 +73,32 @@ const THAI_MONTHS_FULL = [
   'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
   'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม',
 ];
+
+const AFFILIATION_LIST = [
+  'แพทยศาสตร์',
+  'รังสีเทคนิค',
+  'พยาบาลศาสตร์',
+  'ฉุกเฉินการแพทย์',
+  'เทคโนโลยีเครื่องมือแพทย์และห้องผ่าตัด',
+  'อาชีวอนามัยและความปลอดภัยในสถานพยาบาล',
+  'นวัตกรรมการบริการ',
+  'การบริหารและจัดการเมือง',
+  'การจัดการสาธารณภัย',
+  'การศึกษาปฐมวัย',
+  'การศึกษาพิเศษ',
+  'การจัดการทรัพยากรอาคาร',
+  'การพัฒนาเด็กปฐมวัย',
+  'การซ่อมบำรุงระบบราง',
+  'การซ่อมบำรุงทรัพยากรอาคาร',
+  'บุคลากร',
+] as const;
+
+const AFFILIATION_OPTIONS: ThemeSelectOption[] = AFFILIATION_LIST.map((item) => ({
+  value: item,
+  label: item,
+}));
+
+const YEAR_LEVELS = ['ปี 1', 'ปี 2', 'ปี 3', 'ปี 4', 'ปี 5', 'ปี 6'] as const;
 
 const CLINIC_LOCATION = 'ศูนย์ศุภระ ชั้น B3 อาคารทีปังกรรัศมีโชติ มหาวิทยาลัยนวมินทราธิราช';
 const CLINIC_LOCATION_SHORT = 'ศูนย์ศุภระ ชั้น B3 อาคารทีปังกรรัศมีโชติ';
@@ -114,7 +150,7 @@ function getUpcomingWeekdays(count = 3): WeekdayOption[] {
 }
 
 // =========================================================================
-// Thai Buddhist Era (พ.ศ.) Interactive Calendar Modal
+// Thai Buddhist Era (พ.ศ.) Interactive Calendar Modal (Theme-Matched Selects)
 // =========================================================================
 interface ThaiCalendarModalProps {
   isOpen: boolean;
@@ -142,10 +178,19 @@ function ThaiCalendarModal({
     [currentCeYear]
   );
 
+  const monthSelectOptions: ThemeSelectOption[] = useMemo(
+    () => THAI_MONTHS_FULL.map((mName, idx) => ({ value: String(idx), label: mName })),
+    []
+  );
+
+  const yearSelectOptions: ThemeSelectOption[] = useMemo(
+    () => yearOptions.map((ceY) => ({ value: String(ceY), label: `พ.ศ. ${ceY + 543}` })),
+    [yearOptions]
+  );
+
   const [viewYear, setViewYear] = useState(tomorrow.getFullYear());
   const [viewMonth, setViewMonth] = useState(tomorrow.getMonth());
 
-  // Sync view to selected date when modal opens
   useEffect(() => {
     if (!isOpen) return;
     if (selectedIso) {
@@ -157,7 +202,6 @@ function ThaiCalendarModal({
     }
   }, [isOpen, selectedIso]);
 
-  // Escape key closes calendar modal
   useEffect(() => {
     if (!isOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -209,11 +253,11 @@ function ThaiCalendarModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="thai-calendar-title"
-      className="fixed inset-0 z-50 bg-k-ink/60 backdrop-blur-sm flex items-center justify-center p-4 animate-fadeIn"
+      className="fixed inset-0 z-[60] bg-k-ink/65 backdrop-blur-sm flex items-center justify-center p-4"
       onClick={onClose}
     >
       <div
-        className="bg-white rounded-squircle-lg max-w-sm w-full p-5 sm:p-6 shadow-2xl border-2 border-k-border space-y-4 animate-scaleIn"
+        className="bg-white rounded-squircle-lg max-w-sm w-full p-5 sm:p-6 shadow-2xl border-2 border-k-border space-y-4"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header */}
@@ -235,14 +279,14 @@ function ThaiCalendarModal({
             type="button"
             onClick={onClose}
             aria-label="ปิดปฏิทิน"
-            className="w-8 h-8 rounded-full bg-k-surface hover:bg-gray-200 flex items-center justify-center text-k-ink transition-colors"
+            className="w-8 h-8 rounded-full bg-k-surface hover:bg-[#E9DFC9] flex items-center justify-center text-k-ink transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Month & Buddhist Year (พ.ศ.) Selector Controls */}
-        <div className="flex items-center justify-between gap-2 bg-k-surface p-2 rounded-2xl border border-k-border">
+        {/* Theme-Matched Month & Buddhist Year (พ.ศ.) Dropdown Controls */}
+        <div className="flex items-center justify-between gap-1.5 bg-k-cream p-2 rounded-2xl border border-k-border">
           <button
             type="button"
             onClick={handlePrevMonth}
@@ -253,32 +297,23 @@ function ThaiCalendarModal({
             <ChevronLeft className="w-4 h-4" />
           </button>
 
-          <div className="flex items-center gap-1.5 flex-1 justify-center">
-            <select
-              aria-label="เลือกเดือน"
-              value={viewMonth}
-              onChange={(e) => setViewMonth(Number(e.target.value))}
-              className="px-2.5 py-1.5 rounded-xl bg-white border border-k-border text-xs font-extrabold text-k-ink focus:outline-none focus:border-k-blue cursor-pointer"
-            >
-              {THAI_MONTHS_FULL.map((mName, idx) => (
-                <option key={mName} value={idx}>
-                  {mName}
-                </option>
-              ))}
-            </select>
-
-            <select
-              aria-label="เลือกปี พ.ศ."
-              value={viewYear}
-              onChange={(e) => setViewYear(Number(e.target.value))}
-              className="px-2.5 py-1.5 rounded-xl bg-white border border-k-border text-xs font-extrabold text-k-ink focus:outline-none focus:border-k-blue cursor-pointer"
-            >
-              {yearOptions.map((ceY) => (
-                <option key={ceY} value={ceY}>
-                  พ.ศ. {ceY + 543}
-                </option>
-              ))}
-            </select>
+          <div className="flex items-center gap-1.5 flex-1 min-w-0">
+            <ThemeSelect
+              ariaLabel="เลือกเดือน"
+              compact
+              value={String(viewMonth)}
+              options={monthSelectOptions}
+              onChange={(v) => setViewMonth(Number(v))}
+              className="flex-1 min-w-0"
+            />
+            <ThemeSelect
+              ariaLabel="เลือกปี พ.ศ."
+              compact
+              value={String(viewYear)}
+              options={yearSelectOptions}
+              onChange={(v) => setViewYear(Number(v))}
+              className="w-[108px] shrink-0"
+            />
           </div>
 
           <button
@@ -376,11 +411,21 @@ export function BookingScreen({
 
   const [nickname, setNickname] = useState('');
   const [phone, setPhone] = useState('');
+  const [affiliation, setAffiliation] = useState('');
+  const [yearLevel, setYearLevel] = useState('');
+  const [language, setLanguage] = useState<LanguageChoice>('th');
   const [note, setNote] = useState('');
   const [attachScreeningConsent, setAttachScreeningConsent] = useState(false);
-  const [touched, setTouched] = useState<{ nickname: boolean; phone: boolean }>({
+  const [touched, setTouched] = useState<{
+    nickname: boolean;
+    phone: boolean;
+    affiliation: boolean;
+    yearLevel: boolean;
+  }>({
     nickname: false,
     phone: false,
+    affiliation: false,
+    yearLevel: false,
   });
   const [attemptedSubmit, setAttemptedSubmit] = useState(false);
 
@@ -391,6 +436,15 @@ export function BookingScreen({
 
   const selectedDate = selectedDateObj.value;
   const isCustomDateSelected = !quickDates.some((d) => d.isoKey === selectedDateObj.isoKey);
+  const requiresYearLevel = Boolean(affiliation) && affiliation !== 'บุคลากร';
+
+  const handleAffiliationChange = (val: string) => {
+    setAffiliation(val);
+    setTouched((prev) => ({ ...prev, affiliation: true }));
+    if (val === 'บุคลากร') {
+      setYearLevel('');
+    }
+  };
 
   // Fetch already booked slots from Supabase when date changes
   useEffect(() => {
@@ -449,8 +503,23 @@ export function BookingScreen({
           : null
       : null;
 
+  const affiliationError =
+    (touched.affiliation || attemptedSubmit) && !affiliation
+      ? 'กรุณาเลือกสังกัดหรือสาขาวิชาของคุณ'
+      : null;
+
+  const yearLevelError =
+    requiresYearLevel && (touched.yearLevel || attemptedSubmit) && !yearLevel
+      ? 'กรุณาเลือกชั้นปีการศึกษา (ปี 1 – ปี 6)'
+      : null;
+
   const isStep1Complete = Boolean(selectedDate && selectedSlot && !isSelectedSlotTaken && !allSlotsFull);
-  const isStep2Complete = Boolean(nickname.trim() && phoneDigits.length >= 9);
+  const isStep2Complete = Boolean(
+    nickname.trim() &&
+      phoneDigits.length >= 9 &&
+      affiliation &&
+      (!requiresYearLevel || yearLevel)
+  );
 
   const handleSelectNextDate = () => {
     const currentIndex = quickDates.findIndex((d) => d.isoKey === selectedDateObj.isoKey);
@@ -464,9 +533,12 @@ export function BookingScreen({
   const resetFormFields = () => {
     setNickname('');
     setPhone('');
+    setAffiliation('');
+    setYearLevel('');
+    setLanguage('th');
     setNote('');
     setAttachScreeningConsent(false);
-    setTouched({ nickname: false, phone: false });
+    setTouched({ nickname: false, phone: false, affiliation: false, yearLevel: false });
     setAttemptedSubmit(false);
     setSubmitError(null);
     setCopiedRef(false);
@@ -515,7 +587,14 @@ export function BookingScreen({
     e.preventDefault();
     setAttemptedSubmit(true);
 
-    if (!nickname.trim() || phoneDigits.length < 9 || isSelectedSlotTaken || allSlotsFull) {
+    if (
+      !nickname.trim() ||
+      phoneDigits.length < 9 ||
+      !affiliation ||
+      (requiresYearLevel && !yearLevel) ||
+      isSelectedSlotTaken ||
+      allSlotsFull
+    ) {
       return;
     }
 
@@ -526,6 +605,10 @@ export function BookingScreen({
     const cleanNickname = nickname.trim();
     const cleanPhone = phone.trim();
     const rawNote = note.trim();
+    const langLabel = language === 'en' ? 'English' : 'ภาษาไทย';
+    const affLabel = requiresYearLevel ? `${affiliation} (${yearLevel})` : affiliation;
+    const profileMeta = `[สังกัด: ${affLabel} | ภาษาสื่อสาร: ${langLabel}]`;
+
     const attachedSummary =
       attachScreeningConsent && lastResult
         ? `[ยินยอมแนบผลคัดกรอง ${lastResult.cardId}: ${lastResult.dimensions
@@ -536,7 +619,7 @@ export function BookingScreen({
             )
             .join(', ')}]`
         : '';
-    const cleanNote = [rawNote, attachedSummary].filter(Boolean).join('\n');
+    const cleanNote = [profileMeta, rawNote, attachedSummary].filter(Boolean).join('\n');
 
     try {
       if (supabase) {
@@ -568,6 +651,9 @@ export function BookingScreen({
         slot: selectedSlot,
         nickname: cleanNickname,
         contact: cleanPhone,
+        affiliation,
+        yearLevel: requiresYearLevel ? yearLevel : '',
+        language,
         note: cleanNote,
         isHighRisk,
         status: 'pending',
@@ -584,6 +670,9 @@ export function BookingScreen({
         slot: selectedSlot,
         nickname: cleanNickname,
         contact: cleanPhone,
+        affiliation,
+        yearLevel: requiresYearLevel ? yearLevel : '',
+        language,
         isHighRisk,
       });
     } catch {
@@ -639,8 +728,8 @@ export function BookingScreen({
 
   return (
     <div className="w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pb-28 lg:pb-16 pt-2 space-y-6">
-      {/* 1. Kodomamo Royal Blue Color-Blocked Banner Header */}
-      <div className="rounded-squircle-lg bg-k-blue dot-texture-light text-white p-5 sm:p-7 flex items-center justify-between gap-4 shadow-card-clean">
+      {/* 1. Soft Periwinkle-Blue Banner Header */}
+      <div className="rounded-squircle-lg bg-[#6E8CEF] dot-texture-light text-white p-5 sm:p-7 flex items-center justify-between gap-4 shadow-card-clean">
         <div className="flex items-center gap-3.5 min-w-0">
           {onBack && (
             <button
@@ -654,7 +743,7 @@ export function BookingScreen({
           )}
           <div className="min-w-0">
             <span className="inline-block px-2.5 py-0.5 rounded-md bg-k-ink text-white text-[10px] font-extrabold mb-1">
-              นัดหมายเข้าพบนักจิตวิทยา (On-site) • ฟรี
+              นัดหมายเข้าพบนักจิตวิทยา (On-site) • ศูนย์ศุภระ NMU
             </span>
             <h1 className="text-xl sm:text-2xl font-extrabold flex items-center gap-2">
               <Calendar className="w-5 h-5 shrink-0" /> นัดหมายศูนย์ศุภระ NMU
@@ -676,7 +765,7 @@ export function BookingScreen({
             className={`w-full rounded-squircle-lg p-5 border-2 transition-all ${
               isHighRisk
                 ? 'bg-k-coral-soft border-k-coral shadow-card-clean'
-                : 'bg-k-coral-soft/75 border-k-coral/35 shadow-card-clean'
+                : 'bg-k-coral-soft/85 border-k-coral/35 shadow-card-clean'
             }`}
           >
             {isHighRisk && (
@@ -694,7 +783,7 @@ export function BookingScreen({
                   หากตอนนี้ใจไม่ไหว หรืออยากมีคนรับฟังทันที
                 </h2>
                 <p className="text-xs text-k-slate mt-1 leading-relaxed font-medium">
-                  คุณไม่ได้อยู่คนเดียวนะครับ โทรพูดคุยกับผู้เชี่ยวชาญได้ฟรี ไม่มีค่าใช้จ่าย ตลอด 24 ชั่วโมง
+                  คุณไม่ได้อยู่คนเดียวนะครับ โทรปรึกษาสายด่วนสุขภาพจิต 1323 ได้ฟรีตลอด 24 ชั่วโมง
                 </p>
               </div>
             </div>
@@ -724,14 +813,14 @@ export function BookingScreen({
             </div>
           </div>
 
-          {/* Supara Center Location & Privacy Card (Normal-looking Hyperlink to Google Maps) */}
+          {/* Supara Center Location, Fee Policy & Privacy Card */}
           <div className="bg-white rounded-squircle-lg p-5 border-2 border-k-border shadow-card-clean space-y-3.5">
             <div className="flex items-center gap-2.5">
               <div className="w-10 h-10 rounded-xl bg-k-blue-soft text-k-blue-deep flex items-center justify-center shrink-0">
                 <Building2 className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-sm font-extrabold text-k-ink">สถานที่และเวลาให้บริการ</h3>
+                <h3 className="text-sm font-extrabold text-k-ink">สถานที่และเงื่อนไขบริการ</h3>
                 <p className="text-[11px] text-k-muted font-medium">
                   เข้าพบนักจิตวิทยาแบบส่วนตัว ณ ศูนย์ศุภระ (On-site)
                 </p>
@@ -754,10 +843,16 @@ export function BookingScreen({
                 <Clock className="w-4 h-4 text-k-mint-deep shrink-0" />
                 <span className="font-medium">จันทร์ - ศุกร์ เวลา 08:30 - 16:30 น. (เว้นวันหยุดราชการ)</span>
               </div>
+              <div className="flex items-start gap-2.5 bg-k-yellow-soft/85 border border-k-yellow/45 rounded-xl p-2.5">
+                <Info className="w-4 h-4 text-k-yellow-deep shrink-0 mt-0.5" />
+                <span className="font-semibold text-k-ink leading-relaxed">
+                  <strong>สิทธิค่าใช้จ่าย:</strong> ไม่มีค่าใช้จ่ายเฉพาะกรณีที่ย้ายสิทธิประกันสุขภาพถ้วนหน้า (บัตรทอง) มาที่โรงพยาบาลวชิรพยาบาลแล้วเท่านั้น หากยังไม่ได้ย้ายสิทธิจะมีค่าบริการตามเกณฑ์โรงพยาบาล
+                </span>
+              </div>
               <div className="flex items-start gap-2.5">
                 <ShieldCheck className="w-4 h-4 text-k-mint-deep shrink-0 mt-0.5" />
                 <span className="font-medium">
-                  ให้บริการฟรีสำหรับนักศึกษาและบุคลากร NMU และเก็บเป็นความลับ 100% ตามมาตรฐาน PDPA
+                  ข้อมูลการรับบริการเก็บเป็นความลับ 100% ตามมาตรฐานวิชาชีพและ พ.ร.บ. PDPA
                 </span>
               </div>
             </div>
@@ -770,7 +865,7 @@ export function BookingScreen({
           noValidate
           className="md:col-span-7 bg-white rounded-squircle-lg p-5 sm:p-6 border-2 border-k-border shadow-card-clean space-y-5"
         >
-          {/* On-site Location Strip (Normal Hyperlink to Google Maps) */}
+          {/* On-site Location & Right-to-Care Strip */}
           <div className="bg-k-blue-soft border border-k-blue/25 rounded-2xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div className="flex items-start sm:items-center gap-2.5 text-xs text-k-blue-deep font-bold">
               <MapPin className="w-4 h-4 shrink-0 mt-0.5 sm:mt-0 text-k-blue" />
@@ -784,7 +879,7 @@ export function BookingScreen({
               </a>
             </div>
             <span className="inline-flex items-center self-start sm:self-center gap-1 px-2.5 py-1 rounded-full bg-k-mint text-white text-[10px] font-extrabold shrink-0">
-              <CheckCircle2 className="w-3 h-3" /> ฟรี ไม่มีค่าใช้จ่าย
+              <CheckCircle2 className="w-3 h-3" /> ฟรีเมื่อย้ายสิทธิมา รพ.วชิระ
             </span>
           </div>
 
@@ -814,7 +909,7 @@ export function BookingScreen({
               )}
             </div>
 
-            {/* Date Selector: 3 Quick Upcoming Weekdays + 4th Slot "กำหนดวัน" (B.E. Calendar) */}
+            {/* Date Selector: 3 Quick Upcoming Weekdays + 4th Slot "กำหนดวัน" */}
             <div className="space-y-2">
               <label className="text-xs font-extrabold text-k-ink flex items-center gap-1.5">
                 <Calendar className="w-3.5 h-3.5 text-k-blue" /> เลือกวันที่สะดวก:
@@ -876,7 +971,7 @@ export function BookingScreen({
               </div>
             </div>
 
-            {/* Grouped Time Slots (Morning / Afternoon — per UX recommendation!) */}
+            {/* Grouped Time Slots (Morning / Afternoon) */}
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <label className="text-xs font-extrabold text-k-ink flex items-center gap-1.5">
@@ -905,7 +1000,7 @@ export function BookingScreen({
                 )}
               </div>
 
-              {/* Group 1: ช่วงเช้า (Morning) */}
+              {/* Group 1: ช่วงเช้า */}
               <div className="space-y-2">
                 <div className="flex items-center gap-1.5 text-xs font-extrabold text-k-ink">
                   <span className="w-6 h-6 rounded-lg bg-k-yellow-soft text-k-yellow-deep flex items-center justify-center shrink-0">
@@ -919,7 +1014,7 @@ export function BookingScreen({
                 </div>
               </div>
 
-              {/* Group 2: ช่วงบ่าย (Afternoon) */}
+              {/* Group 2: ช่วงบ่าย */}
               <div className="space-y-2">
                 <div className="flex items-center gap-1.5 text-xs font-extrabold text-k-ink">
                   <span className="w-6 h-6 rounded-lg bg-[#FFF3EC] text-[#E66B37] flex items-center justify-center shrink-0">
@@ -933,7 +1028,7 @@ export function BookingScreen({
                 </div>
               </div>
 
-              {/* Helpful Banner When All Slots Are Full */}
+              {/* Banner when all slots full */}
               {allSlotsFull && (
                 <div className="p-4 rounded-2xl bg-k-yellow-soft border-2 border-k-yellow/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="flex items-start gap-2.5 text-xs text-k-ink">
@@ -957,7 +1052,7 @@ export function BookingScreen({
             </div>
           </section>
 
-          {/* STEP 2: Anonymous Contact Info (Nickname + Phone Number ONLY — LINE OA handles chat follow-up!) */}
+          {/* STEP 2: Personal & Anonymous Contact Info */}
           <section className="space-y-4 pt-4 border-t border-k-border">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2.5">
@@ -1020,7 +1115,7 @@ export function BookingScreen({
                 )}
               </div>
 
-              {/* Phone Number Input ONLY (No LINE ID field!) */}
+              {/* Phone Number Input ONLY */}
               <div>
                 <label
                   htmlFor="booking-phone"
@@ -1059,6 +1154,134 @@ export function BookingScreen({
               </div>
             </div>
 
+            {/* Affiliation (สังกัด) Theme-Styled Custom Dropdown */}
+            <div>
+              <label
+                htmlFor="booking-affiliation"
+                className="text-xs font-extrabold text-k-ink block mb-1.5"
+              >
+                สังกัด / หลักสูตร <span className="text-k-coral">*</span>
+              </label>
+              <ThemeSelect
+                id="booking-affiliation"
+                ariaLabel="เลือกสังกัดหรือหลักสูตร"
+                value={affiliation}
+                options={AFFILIATION_OPTIONS}
+                placeholder="เลือกสังกัด / สาขาวิชา หรือ บุคลากร"
+                searchable
+                searchPlaceholder="พิมพ์ค้นหาสังกัด เช่น แพทยศาสตร์, พยาบาล..."
+                icon={<GraduationCap className="w-4 h-4" />}
+                hasError={Boolean(affiliationError)}
+                onChange={handleAffiliationChange}
+                onBlur={() => setTouched((prev) => ({ ...prev, affiliation: true }))}
+              />
+              {affiliationError ? (
+                <p className="text-[11px] text-k-coral-deep font-semibold mt-1 flex items-center gap-1">
+                  <AlertCircle className="w-3 h-3 shrink-0" /> {affiliationError}
+                </p>
+              ) : (
+                <p className="text-[10px] text-k-muted mt-1">
+                  ช่วยให้ศูนย์ศุภระเตรียมความช่วยเหลือได้เหมาะสมกับบริบทการเรียนหรือการทำงาน
+                </p>
+              )}
+            </div>
+
+            {/* Conditional Year Level (ชั้นปี 1–6) — Shown ONLY when affiliation is NOT บุคลากร */}
+            {requiresYearLevel && (
+              <div className="space-y-2 p-3.5 rounded-2xl bg-k-cream/85 border border-k-border animate-fadeIn">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="text-xs font-extrabold text-k-ink flex items-center gap-1.5">
+                    <GraduationCap className="w-3.5 h-3.5 text-k-blue" />
+                    ชั้นปีการศึกษา <span className="text-k-coral">*</span>
+                  </label>
+                  <span className="text-[10px] font-bold text-k-muted">
+                    สำหรับนักศึกษา ({affiliation})
+                  </span>
+                </div>
+                <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                  {YEAR_LEVELS.map((yr) => {
+                    const isSelected = yearLevel === yr;
+                    return (
+                      <button
+                        key={yr}
+                        type="button"
+                        onClick={() => {
+                          setYearLevel(yr);
+                          setTouched((prev) => ({ ...prev, yearLevel: true }));
+                        }}
+                        aria-pressed={isSelected}
+                        className={`py-2 px-2 rounded-xl text-xs font-extrabold border-2 transition-all active:scale-95 ${
+                          isSelected
+                            ? 'bg-k-ink border-k-ink text-white shadow-xs'
+                            : 'bg-white border-k-border text-k-ink hover:border-k-blue/50 hover:bg-k-blue-soft/30'
+                        }`}
+                      >
+                        {yr}
+                      </button>
+                    );
+                  })}
+                </div>
+                {yearLevelError && (
+                  <p className="text-[11px] text-k-coral-deep font-semibold flex items-center gap-1">
+                    <AlertCircle className="w-3 h-3 shrink-0" /> {yearLevelError}
+                  </p>
+                )}
+              </div>
+            )}
+
+            {/* Communication Language Selector (Thai / English with Circular Flags) */}
+            <div className="space-y-2">
+              <label className="text-xs font-extrabold text-k-ink flex items-center gap-1.5">
+                <Globe className="w-3.5 h-3.5 text-k-blue" />
+                ภาษาที่ใช้สื่อสารในการพูดคุย <span className="text-k-coral">*</span>
+              </label>
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setLanguage('th')}
+                  aria-pressed={language === 'th'}
+                  className={`py-2.5 px-3.5 rounded-2xl border-2 transition-all flex items-center justify-between gap-2 active:scale-[0.98] ${
+                    language === 'th'
+                      ? 'bg-k-blue-soft border-k-blue text-k-blue-deep font-extrabold shadow-xs'
+                      : 'bg-k-surface border-transparent text-k-ink hover:border-k-border hover:bg-white font-bold'
+                  }`}
+                >
+                  <span className="flex items-center gap-2.5 min-w-0">
+                    <ThaiFlagCircle className="w-6 h-6" />
+                    <span className="text-xs truncate">ภาษาไทย</span>
+                  </span>
+                  {language === 'th' && (
+                    <span className="w-5 h-5 rounded-full bg-k-blue text-white flex items-center justify-center shrink-0">
+                      <Check className="w-3 h-3" />
+                    </span>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setLanguage('en')}
+                  aria-pressed={language === 'en'}
+                  className={`py-2.5 px-3.5 rounded-2xl border-2 transition-all flex items-center justify-between gap-2 active:scale-[0.98] ${
+                    language === 'en'
+                      ? 'bg-k-blue-soft border-k-blue text-k-blue-deep font-extrabold shadow-xs'
+                      : 'bg-k-surface border-transparent text-k-ink hover:border-k-border hover:bg-white font-bold'
+                  }`}
+                >
+                  <span className="flex items-center gap-2.5 min-w-0">
+                    <EnglishDualFlagCircles />
+                    <span className="text-xs truncate">
+                      English<span className="hidden sm:inline"> (อังกฤษ)</span>
+                    </span>
+                  </span>
+                  {language === 'en' && (
+                    <span className="w-5 h-5 rounded-full bg-k-blue text-white flex items-center justify-center shrink-0">
+                      <Check className="w-3 h-3" />
+                    </span>
+                  )}
+                </button>
+              </div>
+            </div>
+
             {/* Optional Note */}
             <div>
               <div className="flex items-center justify-between mb-1.5">
@@ -1087,7 +1310,7 @@ export function BookingScreen({
             </div>
           </section>
 
-          {/* PDPA Explicit Opt-In Consent for Attaching Smart Check Screening Result */}
+          {/* PDPA Explicit Opt-In Consent for Attaching Screening Result */}
           {lastResult && (
             <label className="flex items-start gap-3 p-4 rounded-2xl bg-k-mint-soft/70 border-2 border-k-mint/35 cursor-pointer select-none">
               <input
@@ -1139,6 +1362,28 @@ export function BookingScreen({
                   <span>{nickname.trim()}</span>
                 </span>
               )}
+              {affiliation && (
+                <span className="inline-flex items-center gap-1.5 text-k-slate font-semibold">
+                  <GraduationCap className="w-3.5 h-3.5 text-k-blue" />
+                  <span>
+                    {affiliation}
+                    {requiresYearLevel && yearLevel ? ` (${yearLevel})` : ''}
+                  </span>
+                </span>
+              )}
+              <span className="inline-flex items-center gap-1.5 text-k-slate font-semibold">
+                {language === 'en' ? (
+                  <>
+                    <EnglishDualFlagCircles />
+                    <span>English</span>
+                  </>
+                ) : (
+                  <>
+                    <ThaiFlagCircle className="w-4 h-4" />
+                    <span>ภาษาไทย</span>
+                  </>
+                )}
+              </span>
             </div>
 
             <p className="text-[11px] text-k-slate font-medium flex items-center gap-1.5">
@@ -1196,9 +1441,9 @@ export function BookingScreen({
           role="dialog"
           aria-modal="true"
           aria-labelledby="booking-receipt-title"
-          className="fixed inset-0 z-50 bg-k-ink/60 backdrop-blur-sm flex items-center justify-center p-4 animate-fadeIn"
+          className="fixed inset-0 z-[60] bg-k-ink/65 backdrop-blur-sm flex items-center justify-center p-4"
         >
-          <div className="bg-white rounded-squircle-lg max-w-md w-full p-6 text-center space-y-4 shadow-2xl border-2 border-k-border">
+          <div className="bg-white rounded-squircle-lg max-w-md w-full max-h-[92vh] overflow-y-auto p-6 text-center space-y-4 shadow-2xl border-2 border-k-border">
             <div className="flex flex-col items-center">
               <div className="relative">
                 <Mascot mood="okay" size={88} animate={false} />
@@ -1275,6 +1520,20 @@ export function BookingScreen({
                 <User className="w-4 h-4 text-k-mint-deep shrink-0" />
                 <span>
                   <span className="font-bold text-k-ink">นามแฝง:</span> {confirmedReceipt.nickname}
+                </span>
+              </p>
+              <p className="flex items-center gap-2.5">
+                <GraduationCap className="w-4 h-4 text-k-blue shrink-0" />
+                <span>
+                  <span className="font-bold text-k-ink">สังกัด:</span> {confirmedReceipt.affiliation}
+                  {confirmedReceipt.yearLevel ? ` (${confirmedReceipt.yearLevel})` : ''}
+                </span>
+              </p>
+              <p className="flex items-center gap-2.5">
+                <Globe className="w-4 h-4 text-k-blue shrink-0" />
+                <span>
+                  <span className="font-bold text-k-ink">ภาษาสื่อสาร:</span>{' '}
+                  {confirmedReceipt.language === 'en' ? 'English (อังกฤษ)' : 'ภาษาไทย'}
                 </span>
               </p>
               <p className="flex items-center gap-2.5">

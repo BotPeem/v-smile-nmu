@@ -235,7 +235,7 @@ export function HomeScreen({
                   variant="subtle"
                   size="md"
                   onClick={onOpenBooking}
-                  className="sm:min-h-[52px] px-5 text-k-slate hover:text-k-ink"
+                  className="sm:min-h-[52px] px-5 bg-white text-k-ink border-2 border-k-border hover:border-k-blue/60 hover:bg-k-blue-soft/35 shadow-card-clean"
                 >
                   <Calendar className="w-4 h-4 text-k-blue shrink-0" />
                   <span>นัดหมายศูนย์ศุภระ</span>
@@ -447,7 +447,7 @@ export function HomeScreen({
             <button
               type="button"
               onClick={onOpenRelief}
-              className="flex items-center gap-3.5 p-4 rounded-2xl bg-k-mint-soft border border-k-mint/30 hover:border-k-mint transition-all text-left active:scale-[0.99]"
+              className="flex items-center gap-3.5 p-4 rounded-2xl bg-k-mint-soft border-2 border-k-mint/45 hover:border-k-mint shadow-card-clean hover:shadow-card-lift hover:-translate-y-0.5 transition-all text-left active:scale-[0.99]"
             >
               <div className="w-11 h-11 rounded-2xl bg-k-mint text-white flex items-center justify-center shrink-0 shadow-sm">
                 <Wind className="w-5 h-5" />
@@ -463,7 +463,7 @@ export function HomeScreen({
             <button
               type="button"
               onClick={onOpenBooking}
-              className="flex items-center gap-3.5 p-4 rounded-2xl bg-k-blue-soft border border-k-blue/30 hover:border-k-blue transition-all text-left active:scale-[0.99]"
+              className="flex items-center gap-3.5 p-4 rounded-2xl bg-k-blue-soft border-2 border-k-blue/40 hover:border-k-blue shadow-card-clean hover:shadow-card-lift hover:-translate-y-0.5 transition-all text-left active:scale-[0.99]"
             >
               <div className="w-11 h-11 rounded-2xl bg-k-blue text-white flex items-center justify-center shrink-0 shadow-sm">
                 <Calendar className="w-5 h-5" />
@@ -479,14 +479,14 @@ export function HomeScreen({
             <button
               type="button"
               onClick={onOpenFaq}
-              className="flex items-center gap-3.5 p-4 rounded-2xl bg-k-yellow-soft border border-k-yellow/40 hover:border-k-yellow transition-all text-left active:scale-[0.99]"
+              className="flex items-center gap-3.5 p-4 rounded-2xl bg-[#FFEDB5] border-2 border-k-yellow/75 hover:border-k-yellow shadow-card-clean hover:shadow-card-lift hover:-translate-y-0.5 transition-all text-left active:scale-[0.99]"
             >
               <div className="w-11 h-11 rounded-2xl bg-k-yellow text-k-ink flex items-center justify-center shrink-0 shadow-sm">
                 <HelpCircle className="w-5 h-5" />
               </div>
               <div className="min-w-0">
                 <h3 className="text-sm font-extrabold text-k-ink">สิทธิความลับ &amp; FAQ</h3>
-                <p className="text-[11px] text-k-yellow-deep font-semibold">
+                <p className="text-[11px] text-[#9A6300] font-semibold">
                   ไขข้อสงสัยก่อนเข้ารับบริการ
                 </p>
               </div>
@@ -512,7 +512,7 @@ export function HomeScreen({
       {/* ===================================================================== */}
       <section className="relative w-full bg-k-cream py-14 sm:py-20 px-4 sm:px-6 lg:px-8">
         <CreamOrganicBackdrop variant="home-bottom" />
-        <div className="relative z-10 max-w-4xl mx-auto rounded-squircle-xl bg-k-yellow-soft/95 backdrop-blur-sm border-2 border-k-yellow/45 p-7 sm:p-10 text-center space-y-5 shadow-card-clean">
+        <div className="relative z-10 max-w-4xl mx-auto rounded-squircle-xl bg-[#FFF2C6] backdrop-blur-sm border-2 border-k-yellow/65 p-7 sm:p-10 text-center space-y-5 shadow-card-clean">
           <div className="flex justify-center items-end gap-1.5 sm:gap-4">
             <Mascot mood="happy" size={62} animate={false} />
             <Mascot mood="tired" size={62} animate={false} />

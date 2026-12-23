@@ -64,6 +64,8 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
   const [showPassword, setShowPassword] = useState(false);
   const [loginLoading, setLoginLoading] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
+  const [resetNotice, setResetNotice] = useState<string | null>(null);
+  const [resetLoading, setResetLoading] = useState(false);
 
   const [appointments, setAppointments] = useState<AppointmentRecord[]>([]);
   const [loadingData, setLoadingData] = useState(false);
@@ -155,6 +157,29 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
       setLoginError('อีเมลหรือรหัสผ่านไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง');
     } finally {
       setLoginLoading(false);
+    }
+  };
+
+  const handleResetPassword = async () => {
+    if (!supabase) return;
+    const cleanEmail = email.trim();
+    if (!cleanEmail) {
+      setLoginError('กรุณากรอกอีเมลเจ้าหน้าที่ด้านบนก่อนกดรีเซ็ตรหัสผ่านครับ');
+      return;
+    }
+    setResetLoading(true);
+    setLoginError(null);
+    setResetNotice(null);
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
+        redirectTo: `${window.location.origin}/#admin`,
+      });
+      if (error) throw new Error(error.message);
+      setResetNotice('ส่งลิงก์รีเซ็ตรหัสผ่านไปยังอีเมลของคุณแล้ว กรุณาตรวจสอบกล่องจดหมาย (หรือ Junk/Spam) ครับ');
+    } catch {
+      setLoginError('ไม่สามารถส่งอีเมลรีเซ็ตได้ในขณะนี้ สามารถตั้งรหัสผ่านใหม่ได้โดยตรงใน Supabase → Authentication → Users');
+    } finally {
+      setResetLoading(false);
     }
   };
 
@@ -474,6 +499,13 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
                   </div>
                 )}
 
+                {resetNotice && (
+                  <div className="p-3 rounded-2xl bg-k-mint-soft border border-k-mint/40 text-xs text-k-mint-deep font-bold flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 shrink-0" />
+                    <span>{resetNotice}</span>
+                  </div>
+                )}
+
                 <Button type="submit" variant="dark" size="lg" fullWidth disabled={loginLoading}>
                   {loginLoading ? (
                     <>
@@ -485,6 +517,17 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
                     </>
                   )}
                 </Button>
+
+                <div className="text-center pt-0.5">
+                  <button
+                    type="button"
+                    onClick={handleResetPassword}
+                    disabled={resetLoading}
+                    className="text-xs font-bold text-k-blue hover:underline disabled:opacity-50"
+                  >
+                    {resetLoading ? 'กำลังส่งลิงก์รีเซ็ต...' : 'ลืมรหัสผ่าน? ส่งลิงก์รีเซ็ตทางอีเมล'}
+                  </button>
+                </div>
               </form>
             )}
 
@@ -509,7 +552,7 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
   return (
     <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pb-28 lg:pb-16 pt-2 space-y-6">
       {/* 1. Counselor Workspace Banner Header */}
-      <div className="rounded-squircle-lg bg-k-blue dot-texture-light text-white p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-card-clean">
+      <div className="rounded-squircle-lg bg-[#6E8CEF] dot-texture-light text-white p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-card-clean">
         <div className="flex items-start sm:items-center gap-3.5">
           <button
             type="button"

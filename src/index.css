@@ -76,11 +76,74 @@
   }
 }
 
+/* Theme-matched slim rounded scrollbar for custom dropdown popovers */
+.theme-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: #D4C8AE #FAF3E3;
+}
+.theme-scrollbar::-webkit-scrollbar {
+  width: 6px;
+}
+.theme-scrollbar::-webkit-scrollbar-track {
+  background: #FAF3E3;
+  border-radius: 9999px;
+  margin: 6px 0;
+}
+.theme-scrollbar::-webkit-scrollbar-thumb {
+  background: #D4C8AE;
+  border-radius: 9999px;
+}
+.theme-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: #1EC98F;
+}
+
+/* Biologically-inspired Nong Fuku Owl breathing animation helpers */
+.fuku-owl {
+  transform-origin: bottom center;
+  will-change: transform;
+}
+
+@keyframes fuku-feather-shake {
+  0%   { transform: scale(1.03, 0.96) rotate(0deg); }
+  14%  { transform: scale(1.07, 0.94) rotate(-5.5deg); }
+  28%  { transform: scale(1.08, 0.95) rotate(5.5deg); }
+  42%  { transform: scale(1.07, 0.95) rotate(-4.5deg); }
+  56%  { transform: scale(1.05, 0.97) rotate(3.8deg); }
+  72%  { transform: scale(1.02, 1.02) rotate(-1.6deg); }
+  88%  { transform: scale(0.99, 1.01) rotate(0.6deg); }
+  100% { transform: scale(1, 1) rotate(0deg); }
+}
+
+@keyframes fuku-sparkle-pop {
+  0%   { opacity: 0; transform: scale(0.3) translateY(6px); }
+  35%  { opacity: 1; transform: scale(1.1) translateY(-4px); }
+  100% { opacity: 0; transform: scale(0.75) translateY(-18px); }
+}
+
+@keyframes fuku-bubble-float {
+  0%   { opacity: 0; transform: translate(0, 0) scale(0.5); }
+  25%  { opacity: 0.9; transform: translate(8px, -10px) scale(1); }
+  100% { opacity: 0; transform: translate(26px, -36px) scale(1.25); }
+}
+
+.animate-fuku-shake {
+  animation: fuku-feather-shake 1.05s cubic-bezier(0.34, 1.35, 0.64, 1) both;
+}
+
+.animate-fuku-sparkle {
+  animation: fuku-sparkle-pop 1.15s ease-out both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+  .fuku-owl {
+    animation: none !important;
+    transform: none !important;
+    transition: opacity 1.5s ease-in-out !important;
   }
 }

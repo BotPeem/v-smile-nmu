@@ -640,7 +640,7 @@ export function AssessmentScreen({
                   rel="noopener noreferrer"
                   className="font-semibold hover:text-k-blue hover:underline leading-snug"
                 >
-                  ศูนย์ศุภระ ม.นวมินทราธิราช ชั้น B3 อาคารทีปังกรรัศมีโชติ (ฟรี • ความลับ 100%)
+                  ศูนย์ศุภระ ม.นวมินทราธิราช ชั้น B3 อาคารทีปังกรรัศมีโชติ (ความลับ 100% • ฟรีเมื่อย้ายสิทธิมา รพ.วชิระ)
                 </a>
               </div>
             </div>

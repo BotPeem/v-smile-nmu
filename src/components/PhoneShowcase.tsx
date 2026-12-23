@@ -60,7 +60,7 @@ const CHAPTERS: ChapterConfig[] = [
     titleLine2: 'จาก LINE OA',
     description:
       'ไม่ต้องโหลดแอปเพิ่ม ไม่ต้องลงทะเบียนด้วยชื่อจริง เพียงเปิดแชท LINE OA ของ NMU-Smile แล้วแตะ Rich Menu ก็เข้าสู่พื้นที่ปลอดภัยได้ทันที',
-    bg: '#1EC98F',
+    bg: '#35C293',
     accentText: 'text-k-mint-deep',
     cloud: 'mint',
     layout: 'normal',
@@ -108,7 +108,7 @@ const CHAPTERS: ChapterConfig[] = [
     titleLine2: '2Q → 9Q → 8Q → ST-5',
     description:
       'เริ่มจาก 2Q เพียง 2 ข้อ หากปกติข้ามไปวัดความเครียด ST-5 ทันที หากพบความเสี่ยงระบบจะประเมินต่อด้วย 9Q / 8Q พร้อม Safety Trigger ช่วยเหลือทันทีและออกการ์ด PNG ใบเดียว',
-    bg: '#FF5E78',
+    bg: '#F0788D',
     accentText: 'text-k-coral',
     cloud: 'coral',
     layout: 'reversed',
@@ -149,7 +149,7 @@ const CHAPTERS: ChapterConfig[] = [
     titleLine2: 'สะดวกและเป็นส่วนตัว',
     description:
       'เมื่อตรวจใจเสร็จแล้ว สามารถเลือกวันและรอบเวลาว่างเข้าพบนักจิตวิทยา ณ ศูนย์ศุภระ ชั้น B3 อาคารทีปังกรรัศมีโชติ ได้ทันที',
-    bg: '#5272FF',
+    bg: '#6E8CEF',
     accentText: 'text-k-blue',
     cloud: 'blue',
     layout: 'normal',
