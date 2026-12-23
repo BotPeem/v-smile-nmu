@@ -120,7 +120,7 @@ export default function App() {
         }`}
       >
         {!isFullBleedPage && <CreamOrganicBackdrop variant="subpage" />}
-        <div key={pageTransitionKey} className="relative z-10 animate-pageEnter">
+        <div key={pageTransitionKey} className="relative animate-pageEnter">
           {currentTab === 'home' && (
             <HomeScreen
               onStartAssessment={handleStartAssessment}
@@ -166,7 +166,7 @@ export default function App() {
                     ยังไม่มีการ์ดสรุปผลในรอบนี้
                   </h2>
                   <p className="text-xs sm:text-sm text-k-slate leading-relaxed">
-                    เพื่อความเป็นส่วนตัวสูงสุด คะแนนประเมินจะไม่ถูกเก็บไว้บนเซิร์ฟเวอร์ คุณสามารถเริ่มตรวจสุขภาพใจ 4 มิติ เพื่อสร้างการ์ดสรุปผลใบใหม่ได้ทันทีครับ
+                    เพื่อความเป็นส่วนตัวสูงสุด คะแนนประเมินจะไม่ถูกเก็บไว้บนเซิร์ฟเวอร์ คุณสามารถเริ่มคัดกรองมาตรฐาน (2Q → 9Q → 8Q → ST-5) เพื่อสร้างการ์ดสรุปผลใบใหม่ได้ทันทีครับ
                   </p>
                 </div>
                 <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-1">
@@ -176,7 +176,7 @@ export default function App() {
                     onClick={() => handleStartAssessment()}
                     className="w-full sm:w-auto"
                   >
-                    <Sparkles className="w-4 h-4" /> เริ่มตรวจสุขภาพใจ 4 มิติ
+                    <Sparkles className="w-4 h-4" /> เริ่มคัดกรองมาตรฐาน (2Q → 9Q → 8Q → ST-5)
                   </Button>
                   <Button
                     variant="subtle"

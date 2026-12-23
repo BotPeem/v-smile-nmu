@@ -63,7 +63,10 @@ const SEVERITY_EXPORT: Record<
 };
 
 const DIMENSION_META_EXPORT: Record<DimensionKey, { code: string; hint: string }> = {
-  st5: { code: 'ST-5', hint: 'คะแนน 0-15 (ค่ายิ่งต่ำยิ่งผ่อนคลาย)' },
+  q2: { code: '2Q', hint: 'คัดกรองซึมเศร้าเบื้องต้น 0-2 ข้อ (0 = ปกติ, ≥1 = แนะนำทำ 9Q)' },
+  q9: { code: '9Q', hint: 'ประเมินซึมเศร้า 0-27 (<7 ปกติ, 7-12 น้อย, 13-18 ปานกลาง, ≥19 รุนแรง)' },
+  q8: { code: '8Q', hint: 'ประเมินความเสี่ยง 0-52 (0 ไม่มีแนวโน้ม, 1-8 น้อย, 9-16 ปานกลาง, ≥17 รุนแรง)' },
+  st5: { code: 'ST-5', hint: 'ความเครียด 0-15 (0-4 น้อย, 5-7 ปานกลาง, 8-15 มากถึงมากที่สุด)' },
   who5: { code: 'WHO-5', hint: 'คะแนน 0-25 (ค่ายิ่งสูงยิ่งสุขภาวะทางใจดี)' },
   cbi: { code: 'CBI', hint: 'สัดส่วน 0-100% (ค่ายิ่งต่ำยิ่งมีพลังใจ)' },
   gad7: { code: 'GAD-7', hint: 'คะแนน 0-21 (ค่ายิ่งต่ำยิ่งสงบ)' },
@@ -256,8 +259,8 @@ export function generateCardCanvas(result: AssessmentResult): HTMLCanvasElement 
 
   const triage = TRIAGE_EXPORT[result.overallTriage];
 
-  // 1. Crisp Pure White Kodomamo Outer Backdrop with joyful corner color splashes
-  ctx.fillStyle = '#F7F8FA';
+  // 1. Warm Cream Kodomamo Outer Backdrop with joyful corner color splashes
+  ctx.fillStyle = '#FAF3E3';
   ctx.fillRect(0, 0, width, height);
 
   ctx.fillStyle = 'rgba(30, 201, 143, 0.16)';
@@ -389,9 +392,10 @@ export function generateCardCanvas(result: AssessmentResult): HTMLCanvasElement 
   ctx.fillStyle = '#3858E9';
   ctx.font = `700 13px ${FONT_STACK}`;
   ctx.fillText(
-    result.dimensions.length > 1
-      ? `Smart Check • ${result.dimensions.length} มิติ`
-      : 'ประเมินเฉพาะมิติ',
+    result.pathwayLabel ??
+      (result.dimensions.length > 1
+        ? `Clinical Pathway • ${result.dimensions.length} ชุด`
+        : 'ตรวจด่วนเฉพาะด้าน'),
     innerX + innerW,
     sectionY
   );
@@ -503,9 +507,9 @@ export function generateCardCanvas(result: AssessmentResult): HTMLCanvasElement 
   );
 
   ctx.fillStyle = '#4B4F58';
-  ctx.font = `500 12.5px ${FONT_STACK}`;
+  ctx.font = `500 12px ${FONT_STACK}`;
   ctx.fillText(
-    'หมายเหตุ: เป็นการประเมินสุขภาวะเบื้องต้น ไม่ใช่การวินิจฉัยทางการแพทย์ • ประมวลผลบนอุปกรณ์ 100% (PDPA)',
+    'เป็นการคัดกรองเบื้องต้นตามมาตรฐานกรมสุขภาพจิต ไม่ใช่การวินิจฉัยทางการแพทย์ • ประมวลผลบนอุปกรณ์ 100% (PDPA)',
     innerX + 46,
     footerY + 55,
     footerTextMaxW

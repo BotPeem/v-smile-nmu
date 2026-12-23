@@ -266,7 +266,7 @@ export function SummaryCardScreen({
                   onClick={onOpenRelief}
                 >
                   <Wind className="w-4 h-4 text-k-mint-deep shrink-0" />
-                  <span>แวะใช้กล่องฝึกหายใจ 4-4-4-4</span>
+                  <span>ฝึกหายใจกับน้องฟุกุ (4-4-4-4)</span>
                 </Button>
               )}
             </div>

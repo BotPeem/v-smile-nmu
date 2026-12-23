@@ -3,6 +3,7 @@ import { Mascot } from '../components/Mascot';
 import { Button } from '../components/Button';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { AssessmentResult } from '../types/assessment';
+import { DIMENSIONS_INFO } from '../data/assessments';
 import {
   Phone,
   PhoneCall,
@@ -530,8 +531,8 @@ export function BookingScreen({
         ? `[ยินยอมแนบผลคัดกรอง ${lastResult.cardId}: ${lastResult.dimensions
             .map((d) =>
               d.key === 'cbi'
-                ? `${d.key.toUpperCase()} ${d.percentage}%`
-                : `${d.key.toUpperCase()} ${d.rawScore}/${d.maxScore}`
+                ? `${DIMENSIONS_INFO[d.key].name} ${d.percentage}%`
+                : `${DIMENSIONS_INFO[d.key].name} ${d.rawScore}/${d.maxScore}`
             )
             .join(', ')}]`
         : '';

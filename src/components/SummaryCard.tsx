@@ -1,5 +1,5 @@
 import { AssessmentResult, DimensionKey, DimensionScore } from '../types/assessment';
-import { DIMENSIONS_INFO } from '../data/assessments';
+import { DIMENSIONS_INFO, CLINICAL_DISCLAIMER } from '../data/assessments';
 import { Mascot, MascotColor } from './Mascot';
 import {
   ShieldCheck,
@@ -15,6 +15,9 @@ import {
   Sun,
   BatteryCharging,
   MessageCircleHeart,
+  ClipboardCheck,
+  Activity,
+  ShieldAlert,
 } from 'lucide-react';
 
 interface SummaryCardProps {
@@ -110,11 +113,29 @@ const DIMENSION_UI: Record<
     scaleNote: string;
   }
 > = {
+  q2: {
+    icon: ClipboardCheck,
+    iconBg: 'bg-k-mint-soft',
+    iconClass: 'text-k-mint-deep',
+    scaleNote: 'คัดกรองเบื้องต้น 0–2 ข้อ • 0 = ปกติ, ≥1 = แนะนำทำ 9Q',
+  },
+  q9: {
+    icon: Activity,
+    iconBg: 'bg-k-blue-soft',
+    iconClass: 'text-k-blue-deep',
+    scaleNote: 'คะแนน 0–27 • <7 ปกติ, 7–12 น้อย, 13–18 ปานกลาง, ≥19 รุนแรง',
+  },
+  q8: {
+    icon: ShieldAlert,
+    iconBg: 'bg-k-coral-soft',
+    iconClass: 'text-k-coral-deep',
+    scaleNote: 'คะแนน 0–52 • 0 ไม่มีแนวโน้ม, 1–8 น้อย, 9–16 ปานกลาง, ≥17 รุนแรง',
+  },
   st5: {
     icon: Zap,
     iconBg: 'bg-k-yellow-soft',
     iconClass: 'text-k-yellow-deep',
-    scaleNote: 'คะแนน 0–15 • ค่ายิ่งต่ำยิ่งผ่อนคลาย',
+    scaleNote: 'คะแนน 0–15 • 0–4 น้อย, 5–7 ปานกลาง, 8–15 มากถึงมากที่สุด',
   },
   who5: {
     icon: Sun,
@@ -209,9 +230,10 @@ export function SummaryCard({ result }: SummaryCardProps) {
               ผลการประเมินสุขภาวะทางใจ
             </h4>
             <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-k-blue-soft text-k-blue-deep">
-              {result.dimensions.length > 1
-                ? `Smart Check • ${result.dimensions.length} มิติ`
-                : 'ประเมินเฉพาะมิติ'}
+              {result.pathwayLabel ??
+                (result.dimensions.length > 1
+                  ? `Clinical Pathway • ${result.dimensions.length} ชุด`
+                  : 'ตรวจด่วนเฉพาะด้าน')}
             </span>
           </div>
 
@@ -296,7 +318,7 @@ export function SummaryCard({ result }: SummaryCardProps) {
             <div className="flex items-center gap-2 min-w-0">
               <ShieldCheck className="w-4 h-4 text-k-mint-deep shrink-0" />
               <div className="leading-tight min-w-0">
-                <span className="font-extrabold text-k-ink">เป็นการประเมินสุขภาวะเบื้องต้น ไม่ใช่การวินิจฉัยทางการแพทย์</span>
+                <span className="font-extrabold text-k-ink">{CLINICAL_DISCLAIMER}</span>
                 <p className="text-k-muted">
                   คำนวณบนอุปกรณ์ 100% (Client-Side Only) ไม่มีบันทึกประวัติส่วนตัวตามมาตรฐาน PDPA
                 </p>

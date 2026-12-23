@@ -52,8 +52,8 @@ const FUKU_MOOD_GANG: MoodGangItem[] = [
     tileActiveClass: 'bg-k-yellow-soft border-k-yellow shadow-sm scale-[1.04]',
     pillBg: 'bg-k-yellow',
     pillText: 'text-k-ink',
-    response: 'ดีใจด้วยนะที่มีวันที่สดใส! ลองทำ Smart Check 1 นาที เพื่อเช็กพลังใจให้แข็งแรงต่อเนื่องนะครับ',
-    ctaLabel: 'เริ่ม Smart Check 1 นาที',
+    response: 'ดีใจด้วยนะที่มีวันที่สดใส! ลองคัดกรองมาตรฐานเบื้องต้น (เริ่ม 2Q แค่ 2 ข้อ) เพื่อเช็กพลังใจให้แข็งแรงต่อเนื่องนะครับ',
+    ctaLabel: 'เริ่มคัดกรองมาตรฐาน',
     ctaAction: 'assessment',
   },
   {
@@ -65,8 +65,8 @@ const FUKU_MOOD_GANG: MoodGangItem[] = [
     tileActiveClass: 'bg-k-mint-soft border-k-mint shadow-sm scale-[1.04]',
     pillBg: 'bg-k-mint',
     pillText: 'text-white',
-    response: 'ค่อยๆ ก้าวไปทีละนิดก็เก่งมากแล้วครับ ลองเช็กภาพรวมอัจฉริยะ 10 ข้อกับน้องฟุกุไหม ใช้เวลาแค่ 1 นาที',
-    ctaLabel: 'เริ่ม Smart Check 1 นาที',
+    response: 'ค่อยๆ ก้าวไปทีละนิดก็เก่งมากแล้วครับ ลองคัดกรองมาตรฐาน (2Q → 9Q → 8Q → ST-5) กับน้องฟุกุไหม หากปกติทำแค่ 7 ข้อจบเลย',
+    ctaLabel: 'เริ่มคัดกรองมาตรฐาน',
     ctaAction: 'assessment',
   },
   {
@@ -210,10 +210,10 @@ export function HomeScreen({
             <p className="text-sm sm:text-base text-k-slate leading-relaxed max-w-xl font-medium">
               พื้นที่ปลอดภัยสำหรับนักศึกษาและบุคลากร ม.นวมินทราธิราช เลือกเช็กอารมณ์วันนี้กับแก๊ง
               <strong className="text-k-ink font-extrabold"> น้องฟุกุ </strong>
-              เริ่ม Smart Check 1 นาที หรือส่งต่อนัดหมายศูนย์ศุภระแบบรักษาความลับ
+              เริ่มคัดกรองมาตรฐานกรมสุขภาพจิต (2Q → 9Q → 8Q → ST-5) หรือส่งต่อนัดหมายศูนย์ศุภระแบบรักษาความลับ
             </p>
 
-            {/* 2 Prioritized Action Buttons: Smart Check FIRST, Booking SECOND */}
+            {/* 2 Prioritized Action Buttons: Clinical Pathway FIRST, Booking SECOND */}
             <div className="space-y-3 pt-1">
               <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5">
                 <Button
@@ -224,9 +224,9 @@ export function HomeScreen({
                 >
                   <span className="flex items-center gap-2">
                     <Sparkles className="w-4 h-4 shrink-0" />
-                    <span>เริ่มเช็กภาพรวมอัจฉริยะ (1 นาที)</span>
+                    <span>เริ่มคัดกรองมาตรฐาน (2Q → 9Q → 8Q → ST-5)</span>
                   </span>
-                  <span className="w-7 h-7 rounded-full bg-white/25 flex items-center justify-center group-hover:translate-x-1 transition-transform">
+                  <span className="w-7 h-7 rounded-full bg-white/25 flex items-center justify-center group-hover:translate-x-1 transition-transform shrink-0">
                     <ArrowRight className="w-4 h-4 text-white" />
                   </span>
                 </Button>
@@ -244,7 +244,7 @@ export function HomeScreen({
 
               <p className="text-xs text-k-muted font-medium flex items-center gap-1.5">
                 <span className="w-2 h-2 rounded-full bg-k-mint inline-block shrink-0" />
-                Smart Check เริ่มจาก 10 ข้ออุ่นเครื่อง (~1 นาที) ระบบจะแนะนำเจาะลึกเพิ่มเฉพาะด้านที่จำเป็น
+                เริ่มจาก 2Q เพียง 2 ข้อ หากปกติข้ามไปวัดความเครียด ST-5 ทันที • มาตรฐานกรมสุขภาพจิต
               </p>
             </div>
           </div>
@@ -354,7 +354,7 @@ export function HomeScreen({
         {/* 2. SMART CHECK BANNER + 4 FEELING-BASED DIMENSION CARDS + SHORTCUTS */}
         <section className="relative z-10 w-full bg-transparent pt-4 pb-14 sm:pt-6 sm:pb-20 px-4 sm:px-6 lg:px-8">
           <div className="max-w-6xl mx-auto space-y-6">
-          {/* Smart Check Highlight Banner */}
+          {/* Clinical Pathway Highlight Banner */}
           <div className="rounded-squircle-lg bg-k-mint dot-texture-light p-5 sm:p-6 text-white shadow-card-clean flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div className="flex items-start sm:items-center gap-3.5">
               <div className="w-12 h-12 rounded-2xl bg-k-ink text-k-mint flex items-center justify-center shrink-0 shadow-sm">
@@ -362,13 +362,13 @@ export function HomeScreen({
               </div>
               <div className="space-y-0.5">
                 <span className="inline-block px-2.5 py-0.5 rounded-full bg-white/20 text-[10px] font-extrabold">
-                  Hybrid Pathway • ไม่ถามซ้ำซ้อน
+                  Clinical Pathway • มาตรฐานกรมสุขภาพจิต
                 </span>
                 <h2 className="text-base sm:text-xl font-extrabold leading-snug">
-                  เริ่มเช็กภาพรวมอัจฉริยะ (Smart Check · 1 นาที)
+                  เริ่มคัดกรองมาตรฐาน (2Q → 9Q → 8Q → ST-5)
                 </h2>
                 <p className="text-xs text-white/95 font-medium leading-relaxed">
-                  เริ่มจาก WHO-5 &amp; ST-5 เพียง 10 ข้อ หากปกติจบทันที หากเริ่มเครียดระบบจะชวนเจาะลึก CBI / GAD-7 เพิ่มเติมตามสมัครใจ
+                  คัดกรองซึมเศร้าและความเครียดตามลำดับขั้นตอนทางคลินิก พร้อมระบบ Safety Trigger ช่วยเหลือทันทีเมื่อพบความเสี่ยง และออกการ์ดสรุปผลใบเดียวให้ทีมศูนย์ศุภระ
                 </p>
               </div>
             </div>
@@ -378,7 +378,7 @@ export function HomeScreen({
               onClick={() => onStartAssessment()}
               className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-full bg-k-ink text-white text-sm font-extrabold hover:bg-[#333336] shadow-cta-dark active:scale-95 transition-all shrink-0"
             >
-              <span>เริ่ม Smart Check เลย</span>
+              <span>เริ่มคัดกรองมาตรฐาน</span>
               <ArrowRight className="w-4 h-4 text-k-mint" />
             </button>
           </div>
@@ -397,7 +397,7 @@ export function HomeScreen({
               onClick={() => onStartAssessment()}
               className="inline-flex items-center gap-1 text-xs sm:text-sm font-extrabold text-k-mint-deep hover:underline self-start sm:self-auto"
             >
-              <span>เริ่มเช็กภาพรวมอัจฉริยะ (Smart Check · 1 นาที)</span>
+              <span>เริ่มคัดกรองมาตรฐาน (2Q → 9Q → 8Q → ST-5)</span>
               <ArrowRight className="w-4 h-4" />
             </button>
           </div>
@@ -526,7 +526,7 @@ export function HomeScreen({
               พร้อมให้แก๊งน้องฟุกุดูแลใจวันนี้แล้วหรือยัง?
             </h2>
             <p className="text-xs sm:text-sm text-k-slate leading-relaxed">
-              เริ่มเช็กภาพรวมอัจฉริยะ (Smart Check) ฟรีแบบไม่ระบุตัวตน เพื่อรับการ์ดสรุปผลก่อนนัดหมายกับทีมศูนย์ศุภระ
+              เริ่มคัดกรองมาตรฐานกรมสุขภาพจิต (2Q → 9Q → 8Q → ST-5) ฟรีแบบไม่ระบุตัวตน เพื่อรับการ์ดสรุปผลใบเดียวก่อนนัดหมายกับทีมศูนย์ศุภระ
             </p>
           </div>
 
@@ -538,7 +538,7 @@ export function HomeScreen({
               className="w-full sm:w-auto"
             >
               <ClipboardCheck className="w-5 h-5" />
-              <span>เริ่มเช็กภาพรวมอัจฉริยะ (1 นาที)</span>
+              <span>เริ่มคัดกรองมาตรฐาน (2Q → 9Q → 8Q → ST-5)</span>
               <ArrowRight className="w-4 h-4" />
             </Button>
             <Button

@@ -64,7 +64,7 @@ const CHAPTERS: ChapterConfig[] = [
     accentText: 'text-k-mint-deep',
     cloud: 'mint',
     layout: 'normal',
-    ctaLabel: 'ลอง Smart Check 1 นาที',
+    ctaLabel: 'เริ่มคัดกรองมาตรฐาน',
     runwayVh: 190,
     steps: [
       {
@@ -104,22 +104,22 @@ const CHAPTERS: ChapterConfig[] = [
   {
     id: 'ch-screen',
     badge: 'ขั้นตอน 02',
-    titleLine1: 'Smart Check อัจฉริยะ',
-    titleLine2: 'รู้ใจตัวเองใน 1 นาที',
+    titleLine1: 'คัดกรองมาตรฐานคลินิก',
+    titleLine2: '2Q → 9Q → 8Q → ST-5',
     description:
-      'เริ่มจาก 10 ข้ออุ่นเครื่อง (WHO-5 & ST-5) หากปกติจบทันที หากเริ่มล้าหรือเครียดระบบจะชวนเจาะลึก CBI / GAD-7 พร้อมออกการ์ด PNG ให้ยื่นศูนย์ศุภระ',
+      'เริ่มจาก 2Q เพียง 2 ข้อ หากปกติข้ามไปวัดความเครียด ST-5 ทันที หากพบความเสี่ยงระบบจะประเมินต่อด้วย 9Q / 8Q พร้อม Safety Trigger ช่วยเหลือทันทีและออกการ์ด PNG ใบเดียว',
     bg: '#FF5E78',
     accentText: 'text-k-coral',
     cloud: 'coral',
     layout: 'reversed',
-    ctaLabel: 'เริ่ม Smart Check',
+    ctaLabel: 'เริ่มคัดกรองมาตรฐาน',
     secondaryCtaLabel: 'ฝึกหายใจ',
     runwayVh: 165,
     steps: [
       {
         id: 'screen-4d',
-        label: 'คัดกรอง 2 ระยะ ไม่ถามซ้ำซ้อน',
-        sub: 'ช่วงที่ 1 เพียง 10 ข้อ และเจาะลึกต่อตามสมัครใจ',
+        label: 'มาตรฐานกรมสุขภาพจิต ไม่ถามซ้ำซ้อน',
+        sub: 'เริ่ม 2Q แค่ 2 ข้อ ปกติข้ามไป ST-5 ทันที เสี่ยงประเมิน 9Q/8Q ต่อ',
         icon: ClipboardCheck,
         iconBg: 'bg-k-coral-soft',
         iconColor: 'text-k-coral',
@@ -222,7 +222,7 @@ function PhoneScreenContent({ stepId }: { stepId: string }) {
               </div>
             </div>
             <div className="bg-white rounded-2xl rounded-tl-sm p-3 shadow-xs text-[10px] text-k-ink leading-relaxed max-w-[92%]">
-              สวัสดีครับ ยินดีที่ได้ดูแลใจคุณนะ แตะเมนูด้านล่างเพื่อเริ่ม Smart Check 1 นาทีแบบไม่ระบุตัวตนได้เลยครับ
+              สวัสดีครับ ยินดีที่ได้ดูแลใจคุณนะ แตะเมนูด้านล่างเพื่อเริ่มคัดกรองมาตรฐาน 2Q–9Q–8Q–ST-5 แบบไม่ระบุตัวตนได้เลยครับ
             </div>
           </div>
 
@@ -231,7 +231,7 @@ function PhoneScreenContent({ stepId }: { stepId: string }) {
             <div className="grid grid-cols-2 gap-1.5">
               <div className="bg-k-mint text-white rounded-xl p-2 text-center">
                 <ClipboardCheck className="w-4 h-4 mx-auto mb-0.5" />
-                <span className="text-[9px] font-extrabold block">Smart Check</span>
+                <span className="text-[9px] font-extrabold block">คัดกรองมาตรฐาน</span>
               </div>
               <div className="bg-k-yellow text-k-ink rounded-xl p-2 text-center">
                 <Wind className="w-4 h-4 mx-auto mb-0.5" />
@@ -264,7 +264,7 @@ function PhoneScreenContent({ stepId }: { stepId: string }) {
             </p>
           </div>
           <div className="w-full py-2.5 rounded-full bg-k-ink text-white text-xs font-bold">
-            เริ่ม Smart Check 1 นาที
+            เริ่มคัดกรองมาตรฐาน (2Q → ST-5)
           </div>
         </div>
       );
@@ -292,7 +292,7 @@ function PhoneScreenContent({ stepId }: { stepId: string }) {
           <div className="bg-k-mint text-white rounded-2xl p-3 flex items-center gap-2.5">
             <Mascot color="mint" size={46} animate={false} />
             <p className="text-[10px] font-semibold leading-relaxed">
-              ดีใจด้วยนะที่มีวันที่สดใส! ลองเช็ก Smart Check 1 นาทีเพื่อดูแลใจให้แข็งแรงต่อนะ
+              ดีใจด้วยนะที่มีวันที่สดใส! ลองคัดกรองมาตรฐาน 2Q → ST-5 เพื่อดูแลใจให้แข็งแรงต่อนะ
             </p>
           </div>
         </div>
@@ -303,30 +303,30 @@ function PhoneScreenContent({ stepId }: { stepId: string }) {
         <div className="flex-1 bg-k-surface p-3.5 flex flex-col justify-between animate-fadeIn">
           <div className="space-y-2.5">
             <div className="flex items-center justify-between text-[10px] font-bold">
-              <span className="px-2 py-0.5 rounded-full bg-k-mint text-white">Smart Check · ช่วงที่ 1</span>
-              <span className="text-k-muted">ข้อ 6 / 10</span>
+              <span className="px-2 py-0.5 rounded-full bg-k-mint text-white">2Q → 9Q → 8Q → ST-5</span>
+              <span className="text-k-muted">2Q • ข้อ 1 / 2</span>
             </div>
             <div className="w-full h-2 rounded-full bg-gray-200 overflow-hidden">
-              <div className="w-3/5 h-full bg-k-mint rounded-full" />
+              <div className="w-1/2 h-full bg-k-mint rounded-full" />
             </div>
             <div className="bg-white rounded-2xl p-3 shadow-card-clean">
               <p className="text-xs font-extrabold text-k-ink leading-snug">
-                สมาธิไม่ดีเวลาเรียน ทำงาน หรือทำกิจกรรมต่างๆ
+                ใน 2 สัปดาห์ที่ผ่านมา ท่านรู้สึกหดหู่ เศร้า หรือท้อแท้สิ้นหวังหรือไม่?
               </p>
             </div>
             <div className="space-y-1.5">
-              {['แทบไม่มีเลย (0 วัน)', 'มีเป็นบางครั้ง (1-3 วัน)', 'มีบ่อยครั้ง (7 วันขึ้นไป)'].map(
+              {['ไม่มี', 'มี'].map(
                 (opt, i) => (
                   <div
                     key={opt}
-                    className={`px-3 py-2 rounded-xl text-[10px] font-bold flex items-center justify-between border ${
-                      i === 1
+                    className={`px-3 py-2.5 rounded-xl text-[10px] font-bold flex items-center justify-between border ${
+                      i === 0
                         ? 'bg-k-ink text-white border-k-ink'
                         : 'bg-white text-k-slate border-k-border'
                     }`}
                   >
                     <span>{opt}</span>
-                    {i === 1 && <CheckCircle2 className="w-3.5 h-3.5 text-k-mint" />}
+                    {i === 0 && <CheckCircle2 className="w-3.5 h-3.5 text-k-mint" />}
                   </div>
                 )
               )}
@@ -356,10 +356,10 @@ function PhoneScreenContent({ stepId }: { stepId: string }) {
             </div>
             <div className="space-y-2 pt-1">
               {[
-                { l: 'สุขภาวะ (WHO-5)', p: '68%', c: 'bg-k-mint' },
-                { l: 'ความเครียด (ST-5)', p: '40%', c: 'bg-k-yellow' },
-                { l: 'ภาวะหมดไฟ (CBI)', p: '45%', c: 'bg-k-coral' },
-                { l: 'วิตกกังวล (GAD-7)', p: '28%', c: 'bg-k-blue' },
+                { l: 'คัดกรองเบื้องต้น (2Q)', p: '50%', c: 'bg-k-yellow' },
+                { l: 'ภาวะซึมเศร้า (9Q)', p: '33%', c: 'bg-k-blue' },
+                { l: 'ความเสี่ยง (8Q)', p: '12%', c: 'bg-k-coral' },
+                { l: 'ความเครียด (ST-5)', p: '40%', c: 'bg-k-mint' },
               ].map((row) => (
                 <div key={row.l} className="space-y-1">
                   <div className="flex justify-between text-[10px] font-bold text-k-ink">
@@ -555,7 +555,7 @@ function ShowcasePhone({ stepId, compact = false }: { stepId: string; compact?: 
             <span className="text-[10px] font-semibold text-k-muted">ตอนนี้</span>
           </div>
           <p className="text-xs font-extrabold text-k-ink leading-snug mt-0.5">
-            วันนี้ใจคุณเป็นยังไงบ้าง? มาเช็ก Smart Check 1 นาทีกันไหม
+            วันนี้ใจคุณเป็นยังไงบ้าง? มาคัดกรองมาตรฐาน 2Q → ST-5 กันไหม
           </p>
           <p className="text-[10px] text-k-slate font-medium mt-0.5">
             แตะเพื่อเริ่มตรวจฟรี ไม่ระบุตัวตน 100%
