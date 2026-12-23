@@ -4,7 +4,7 @@ import { Button } from '../components/Button';
 import { ThemeSelect, ThemeSelectOption } from '../components/ThemeSelect';
 import { ThaiFlagCircle, EnglishDualFlagCircles } from '../components/FlagIcons';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
-import { initLineLiff, LiffContextState } from '../lib/liff';
+import { initLineLiff, triggerLiffLogin, LiffContextState } from '../lib/liff';
 import { AssessmentResult } from '../types/assessment';
 import { DIMENSIONS_INFO } from '../data/assessments';
 import {
@@ -65,6 +65,7 @@ interface ConfirmedReceipt {
   language: LanguageChoice;
   isHighRisk: boolean;
   lineSent?: boolean;
+  lineReason?: string;
   isRescheduled?: boolean;
 }
 
@@ -744,6 +745,7 @@ export function BookingScreen({
 
     let finalRefCode = `BK-${Math.floor(1000 + Math.random() * 9000)}`;
     let lineSent = false;
+    let lineReason: string | undefined = undefined;
 
     try {
       // 1. Primary path: Vercel Serverless API (/api/bookings/create) -> bypasses RLS safely & sends LINE Flex Card #1
@@ -775,11 +777,16 @@ export function BookingScreen({
             savedViaApi = true;
             finalRefCode = apiJson.refCode || finalRefCode;
             lineSent = Boolean(apiJson.lineSent);
+            lineReason = apiJson.lineReason;
           } else if (apiRes.status === 409) {
             setBookedSlots((prev) => (prev.includes(selectedSlot) ? prev : [...prev, selectedSlot]));
             throw new Error(apiJson?.error || 'ช่วงเวลานี้มีผู้จองแล้ว กรุณาเลือกเวลาอื่นครับ');
+          } else if (apiJson?.error) {
+            lineReason = `API ${apiRes.status}: ${apiJson.error}`;
           }
           // For 404 (local Vite without /api) or 500 missing server service key, fall through to direct Supabase client
+        } else if (!apiRes.ok) {
+          lineReason = `API HTTP ${apiRes.status} (ยังไม่ได้ Deploy /api หรือเรียกไม่ได้)`;
         }
       } catch (apiErr) {
         if (
@@ -877,6 +884,7 @@ export function BookingScreen({
         language,
         isHighRisk,
         lineSent,
+        lineReason,
       });
     } catch (err) {
       const detail = err instanceof Error ? err.message : '';
@@ -1116,9 +1124,37 @@ export function BookingScreen({
             ) : (
               <div className="rounded-2xl bg-k-mint-soft border border-k-mint/40 px-3.5 py-2.5 flex items-center gap-2 text-xs font-bold text-k-mint-deep">
                 <MessageCircle className="w-4 h-4 shrink-0" />
-                <span>เชื่อมต่อบัญชี LINE แล้ว · น้องฟุกุจะส่งการ์ดยืนยันนัดหมายเข้าแชททันทีหลังกดจองครับ</span>
+                <span>
+                  เชื่อมต่อบัญชี LINE แล้ว{liffState.displayName ? ` (${liffState.displayName})` : ''} · น้องฟุกุจะส่งการ์ดยืนยันนัดหมายเข้าแชททันทีหลังกดจองครับ
+                </span>
               </div>
             )
+          ) : liffState.ready ? (
+            <div className="rounded-2xl bg-k-cream border border-k-border p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div className="flex items-start gap-2 text-xs text-k-slate">
+                <MessageCircle className="w-4 h-4 text-k-mint-deep shrink-0 mt-0.5" />
+                <div className="leading-relaxed">
+                  <span className="font-extrabold text-k-ink block">
+                    ต้องการรับการ์ดแจ้งเตือนนัดหมายในแชท LINE OA ไหมครับ?
+                  </span>
+                  <span className="text-[11px] font-medium">
+                    กดเชื่อมต่อบัญชี LINE ก่อนจอง (หรือเปิดผ่าน LINE OA) เพื่อให้น้องฟุกุส่งการ์ดยืนยันเข้าแชททันที
+                  </span>
+                  {liffState.error && (
+                    <span className="block text-[10px] text-k-coral-deep font-semibold mt-0.5">
+                      หมายเหตุ LIFF: {liffState.error}
+                    </span>
+                  )}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={triggerLiffLogin}
+                className="px-3.5 py-2 rounded-full bg-[#06C755] hover:bg-[#05b34c] text-white text-xs font-extrabold shrink-0 transition-colors active:scale-95 shadow-xs"
+              >
+                เชื่อมต่อ LINE
+              </button>
+            </div>
           ) : null}
 
           {/* On-site Location & Right-to-Care Strip */}
@@ -1728,11 +1764,18 @@ export function BookingScreen({
               </p>
             </div>
 
-            {confirmedReceipt.lineSent && (
+            {confirmedReceipt.lineSent ? (
               <div className="bg-k-mint-soft border border-k-mint/40 rounded-2xl px-3.5 py-2.5 flex items-center justify-center gap-2 text-xs font-extrabold text-k-mint-deep">
                 <MessageCircle className="w-4 h-4 shrink-0" /> ส่งการ์ดยืนยันเข้าแชท LINE OA แล้ว!
               </div>
-            )}
+            ) : confirmedReceipt.lineReason ? (
+              <div className="bg-k-yellow-soft border border-k-yellow/50 rounded-2xl px-3.5 py-2.5 text-left text-[11px] text-k-ink space-y-0.5">
+                <p className="font-extrabold text-k-yellow-deep flex items-center gap-1.5">
+                  <Info className="w-3.5 h-3.5 shrink-0" /> ยังไม่ได้ส่งการ์ดเข้าแชท LINE OA:
+                </p>
+                <p className="font-medium text-k-slate break-words">{confirmedReceipt.lineReason}</p>
+              </div>
+            ) : null}
 
             {/* 1-Click Copy Ref Code Ticket Box */}
             <div className="bg-k-blue-soft border-2 border-dashed border-k-blue/45 rounded-2xl p-3.5 flex items-center justify-between gap-3">

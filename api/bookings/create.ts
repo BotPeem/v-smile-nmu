@@ -176,6 +176,8 @@ export async function POST(request: Request): Promise<Response> {
         flow: 'booking_confirm',
         outcome: pushResult.sent ? 'success' : 'failed',
       });
+    } else if (!lineUserId) {
+      lineReason = 'ยังไม่ได้เชื่อมบัญชี LINE ก่อนกดจอง (ไม่พบ LINE User ID)';
     }
 
     metric('booking.created', 1, { outcome: 'success' });

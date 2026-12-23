@@ -8,22 +8,34 @@ export interface LiffContextState {
   displayName: string | null;
   pictureUrl: string | null;
   isFriend: boolean | null;
+  error?: string | null;
 }
 
 const DEFAULT_LIFF_ID = '2012858878-lC2glvF8';
 
 let initPromise: Promise<LiffContextState> | null = null;
 
+export function getLiffId(): string {
+  return (
+    (import.meta.env.VITE_LINE_LIFF_ID as string | undefined)?.trim() ||
+    DEFAULT_LIFF_ID
+  );
+}
+
+export function getLiffAppUrl(query = ''): string {
+  const base = `https://liff.line.me/${getLiffId()}`;
+  if (!query) return base;
+  return query.startsWith('?') ? `${base}${query}` : `${base}?${query}`;
+}
+
 /**
  * Safely initializes LINE LIFF SDK once per page session.
- * Never throws or blocks normal web browser users outside LINE.
+ * Captures lineUserId automatically inside LINE or after LIFF login.
  */
 export function initLineLiff(): Promise<LiffContextState> {
   if (initPromise) return initPromise;
 
-  const liffId =
-    (import.meta.env.VITE_LINE_LIFF_ID as string | undefined)?.trim() ||
-    DEFAULT_LIFF_ID;
+  const liffId = getLiffId();
 
   initPromise = (async (): Promise<LiffContextState> => {
     if (typeof window === 'undefined' || !liffId) {
@@ -35,6 +47,7 @@ export function initLineLiff(): Promise<LiffContextState> {
         displayName: null,
         pictureUrl: null,
         isFriend: null,
+        error: null,
       };
     }
 
@@ -47,6 +60,7 @@ export function initLineLiff(): Promise<LiffContextState> {
       let displayName: string | null = null;
       let pictureUrl: string | null = null;
       let isFriend: boolean | null = null;
+      let profileError: string | null = null;
 
       if (isLoggedIn) {
         try {
@@ -54,8 +68,11 @@ export function initLineLiff(): Promise<LiffContextState> {
           lineUserId = profile.userId || null;
           displayName = profile.displayName || null;
           pictureUrl = profile.pictureUrl || null;
-        } catch {
-          // Profile scope unavailable
+        } catch (err) {
+          profileError =
+            err instanceof Error
+              ? `ดึงข้อมูลโปรไฟล์ LINE ไม่สำเร็จ (${err.message}) — ตรวจ Scopes: profile ใน LIFF`
+              : 'ดึงข้อมูลโปรไฟล์ LINE ไม่สำเร็จ';
         }
 
         try {
@@ -74,9 +91,9 @@ export function initLineLiff(): Promise<LiffContextState> {
         displayName,
         pictureUrl,
         isFriend,
+        error: profileError,
       };
-    } catch {
-      // Outside LINE / localhost without HTTPS LIFF domain — degrade silently
+    } catch (err) {
       return {
         ready: true,
         isInLineClient: false,
@@ -85,6 +102,7 @@ export function initLineLiff(): Promise<LiffContextState> {
         displayName: null,
         pictureUrl: null,
         isFriend: null,
+        error: err instanceof Error ? err.message : null,
       };
     }
   })();
@@ -94,10 +112,12 @@ export function initLineLiff(): Promise<LiffContextState> {
 
 export function triggerLiffLogin(): void {
   try {
-    if (!liff.isLoggedIn()) {
+    if (liff.id && !liff.isLoggedIn()) {
       liff.login({ redirectUri: window.location.href });
+      return;
     }
   } catch {
-    // ignore outside LIFF
+    // Fallback to opening the LIFF deep link directly
   }
+  window.location.href = getLiffAppUrl('?tab=booking');
 }
