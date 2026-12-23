@@ -2,11 +2,15 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   DimensionKey,
   DIMENSIONS_INFO,
+  SMART_STAGE1_QUESTIONS,
   getQuestionsForDimension,
+  getQuestionsForDimensions,
+  calculateRawScore,
   calculateAssessmentResult,
 } from '../data/assessments';
+import { evaluateStage1, SmartCheckDecision } from '../utils/smartCheck';
 import { AssessmentResult } from '../types/assessment';
-import { Mascot, MascotState } from '../components/Mascot';
+import { Mascot, MascotColor } from '../components/Mascot';
 import { Button } from '../components/Button';
 import {
   ArrowLeft,
@@ -15,102 +19,81 @@ import {
   Circle,
   ShieldCheck,
   Sparkles,
-  Zap,
-  Sun,
+  Phone,
+  Building,
+  Check,
+  HeartHandshake,
+  X,
+  Calendar,
   BatteryCharging,
   MessageCircleHeart,
-  HeartHandshake,
-  PhoneCall,
-  X,
-  Check,
-  Keyboard,
+  Info,
 } from 'lucide-react';
 
 interface AssessmentScreenProps {
   dimension?: DimensionKey;
   onComplete: (result: AssessmentResult) => void;
+  onBookDirect?: (partialResult: AssessmentResult) => void;
   onBack: () => void;
 }
 
-const FULL_DIMENSIONS: DimensionKey[] = ['st5', 'who5', 'cbi', 'gad7'];
+type SmartStage = 'stage1' | 'stage1_branch' | 'stage2';
 
-const DIMENSION_META: Record<
+const DIM_THEME: Record<
   DimensionKey,
-  {
-    icon: typeof Zap;
-    shortLabel: string;
-    code: string;
-    guidance: string;
-    timeframeHint: string;
-  }
+  { color: MascotColor; badgeText: string; hint: string }
 > = {
-  st5: {
-    icon: Zap,
-    shortLabel: 'ความเครียด',
-    code: 'ST-5',
-    guidance: 'ตอบตามความรู้สึกจริงในช่วง 2 สัปดาห์ที่ผ่านมาได้เลยนะครับ ไม่มีถูกหรือผิด น้องคอยรับฟังอยู่ตรงนี้เสมอ',
-    timeframeHint: 'ในช่วง 2 สัปดาห์ที่ผ่านมา',
-  },
   who5: {
-    icon: Sun,
-    shortLabel: 'สุขภาวะ',
-    code: 'WHO-5',
-    guidance: 'มิตินี้ถามถึงความรู้สึกด้านบวกในช่วง 2 สัปดาห์ที่ผ่านมา ลองนึกถึงช่วงเวลาที่คุณรู้สึกสบายใจหรือมีพลังดูนะครับ',
-    timeframeHint: 'ในช่วง 2 สัปดาห์ที่ผ่านมา (คำถามเชิงบวก)',
+    color: 'mint',
+    badgeText: 'bg-k-mint-soft text-k-mint-deep',
+    hint: 'เริ่มอุ่นเครื่องด้วย 5 ข้อเชิงบวก สำรวจความสดชื่นและพลังใจในช่วง 2 สัปดาห์ที่ผ่านมาครับ',
+  },
+  st5: {
+    color: 'yellow',
+    badgeText: 'bg-k-yellow-soft text-k-yellow-deep',
+    hint: 'นึกถึงอาการความเครียดในช่วง 2–4 สัปดาห์ที่ผ่านมา แล้วเลือกข้อที่ตรงใจที่สุดได้เลยครับ',
   },
   cbi: {
-    icon: BatteryCharging,
-    shortLabel: 'หมดไฟ',
-    code: 'CBI',
-    guidance: 'ลองสำรวจความเหนื่อยล้าทางกายและใจจากการเรียนหรือการทำงานดูนะครับ เหนื่อยแค่ไหนบอกตามตรงได้เลย',
-    timeframeHint: 'ความถี่ของความเหนื่อยล้าที่เกิดขึ้น',
+    color: 'coral',
+    badgeText: 'bg-k-coral-soft text-k-coral',
+    hint: 'เจาะลึกความเหนื่อยล้าสะสมจากการเรียนหรือการทำงาน ไม่มีคำตอบถูกหรือผิดนะครับ',
   },
   gad7: {
-    icon: MessageCircleHeart,
-    shortLabel: 'ความกังวล',
-    code: 'GAD-7',
-    guidance: 'มิติสุดท้ายแล้วนะครับ ค่อยๆ สำรวจความกังวลในช่วง 2 สัปดาห์ที่ผ่านมา เก่งมากที่ดูแลใจตัวเองมาถึงตรงนี้',
-    timeframeHint: 'ในช่วง 2 สัปดาห์ที่ผ่านมา',
+    color: 'blue',
+    badgeText: 'bg-k-blue-soft text-k-blue',
+    hint: 'เจาะลึกความวิตกกังวลในช่วง 2 สัปดาห์ที่ผ่านมา ใกล้เสร็จแล้ว อีกนิดเดียวนะครับ',
   },
 };
 
-export function AssessmentScreen({ dimension, onComplete, onBack }: AssessmentScreenProps) {
-  const questions = useMemo(() => getQuestionsForDimension(dimension), [dimension]);
+export function AssessmentScreen({
+  dimension,
+  onComplete,
+  onBookDirect,
+  onBack,
+}: AssessmentScreenProps) {
+  const isSmartCheck = !dimension;
+
+  const [stage, setStage] = useState<SmartStage>('stage1');
+  const [stage2Dims, setStage2Dims] = useState<DimensionKey[]>([]);
+  const [stage1Decision, setStage1Decision] = useState<SmartCheckDecision | null>(null);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [showExitConfirm, setShowExitConfirm] = useState(false);
 
-  // Reset cleanly if target dimension changes while mounted
-  useEffect(() => {
-    setCurrentIndex(0);
-    setAnswers({});
-    setShowExitConfirm(false);
-  }, [dimension]);
+  const questions = useMemo(() => {
+    if (!isSmartCheck && dimension) {
+      return getQuestionsForDimension(dimension);
+    }
+    if (stage === 'stage2') {
+      return getQuestionsForDimensions(stage2Dims);
+    }
+    return SMART_STAGE1_QUESTIONS;
+  }, [dimension, isSmartCheck, stage, stage2Dims]);
 
-  const safeIndex = Math.min(currentIndex, questions.length - 1);
-  const currentQ = questions[safeIndex];
-  const selectedScore = answers[currentQ.id];
-  const answeredCount = Object.keys(answers).length;
-  const progressPercent = Math.round(((safeIndex + 1) / questions.length) * 100);
-  const isFull4D = !dimension;
-
-  // Compute current dimension item position (e.g. "ข้อ 2/5 ในมิตินี้")
-  const dimensionQuestions = useMemo(
-    () => questions.filter((q) => q.dimension === currentQ.dimension),
-    [questions, currentQ.dimension]
-  );
-  const indexWithinDimension = dimensionQuestions.findIndex((q) => q.id === currentQ.id) + 1;
-  const currentDimOrder = FULL_DIMENSIONS.indexOf(currentQ.dimension) + 1;
-  const currentDimMeta = DIMENSION_META[currentQ.dimension];
-
-  const isSensitiveCrisisItem = currentQ.id === 'st5_5';
-  const isHighBurnoutItem = currentQ.id === 'cbi_3' && selectedScore !== undefined && selectedScore >= 3;
-
-  const mascotState: MascotState = isSensitiveCrisisItem
-    ? 'gentle_alert'
-    : isHighBurnoutItem
-    ? 'caring_hug'
-    : 'listening';
+  const currentQ = questions[currentIndex] ?? questions[0];
+  const selectedScore = currentQ ? answers[currentQ.id] : undefined;
+  const progressPercent = Math.round(((currentIndex + 1) / Math.max(1, questions.length)) * 100);
+  const theme = DIM_THEME[currentQ.dimension];
 
   const handleSelectOption = useCallback(
     (score: number) => {
@@ -122,359 +105,540 @@ export function AssessmentScreen({ dimension, onComplete, onBack }: AssessmentSc
     [currentQ.id]
   );
 
-  const handleRequestExit = useCallback(() => {
-    if (answeredCount === 0) {
-      onBack();
+  const startStage2 = useCallback((dims: DimensionKey[]) => {
+    setStage2Dims(dims);
+    setStage('stage2');
+    setCurrentIndex(0);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  const finishWithStage1Only = useCallback(() => {
+    const result = calculateAssessmentResult(answers, ['who5', 'st5']);
+    onComplete(result);
+  }, [answers, onComplete]);
+
+  const handleUrgentBookDirect = useCallback(() => {
+    const result = calculateAssessmentResult(answers, ['who5', 'st5']);
+    if (onBookDirect) {
+      onBookDirect(result);
     } else {
-      setShowExitConfirm(true);
+      onComplete(result);
     }
-  }, [answeredCount, onBack]);
+  }, [answers, onBookDirect, onComplete]);
 
   const handleNext = useCallback(() => {
-    if (selectedScore === undefined) return;
-    if (safeIndex < questions.length - 1) {
-      setCurrentIndex(safeIndex + 1);
-    } else {
-      const finalResult = calculateAssessmentResult(answers, dimension);
-      onComplete(finalResult);
+    if (answers[currentQ.id] === undefined) return;
+
+    if (currentIndex < questions.length - 1) {
+      setCurrentIndex((i) => i + 1);
+      return;
     }
-  }, [selectedScore, safeIndex, questions.length, answers, dimension, onComplete]);
+
+    // End of Single-Dimension direct check
+    if (!isSmartCheck && dimension) {
+      onComplete(calculateAssessmentResult(answers, [dimension]));
+      return;
+    }
+
+    // End of Smart Check Stage 1 (WHO-5 + ST-5) -> Evaluate 2-Stage Triage!
+    if (stage === 'stage1') {
+      const who5Score = calculateRawScore(answers, 'who5');
+      const st5Score = calculateRawScore(answers, 'st5');
+      const decision = evaluateStage1({ who5Score, st5Score });
+
+      // GREEN group: Complete immediately without asking Stage 2!
+      if (!decision.shouldSuggestStage2) {
+        onComplete(calculateAssessmentResult(answers, ['who5', 'st5']));
+        return;
+      }
+
+      // YELLOW or RED: Present optional Stage 2 branching card
+      setStage1Decision(decision);
+      setStage('stage1_branch');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
+    // End of Smart Check Stage 2 -> Unified Summary Card with all completed dimensions
+    const completedDims: DimensionKey[] = ['who5', 'st5', ...stage2Dims];
+    onComplete(calculateAssessmentResult(answers, completedDims));
+  }, [
+    answers,
+    currentIndex,
+    currentQ.id,
+    dimension,
+    isSmartCheck,
+    onComplete,
+    questions.length,
+    stage,
+    stage2Dims,
+  ]);
 
   const handlePrev = useCallback(() => {
-    if (safeIndex > 0) {
-      setCurrentIndex(safeIndex - 1);
-    } else {
-      handleRequestExit();
+    if (stage === 'stage1_branch') {
+      setStage('stage1');
+      setCurrentIndex(SMART_STAGE1_QUESTIONS.length - 1);
+      return;
     }
-  }, [safeIndex, handleRequestExit]);
+    if (currentIndex > 0) {
+      setCurrentIndex((i) => i - 1);
+    } else if (stage === 'stage2') {
+      setStage('stage1_branch');
+    } else if (Object.keys(answers).length > 0) {
+      setShowExitConfirm(true);
+    } else {
+      onBack();
+    }
+  }, [answers, currentIndex, onBack, stage]);
 
-  // Keyboard shortcuts for ergonomic desktop/tablet completion
+  const handleRequestExit = () => {
+    if (Object.keys(answers).length > 0) {
+      setShowExitConfirm(true);
+    } else {
+      onBack();
+    }
+  };
+
+  // Keyboard shortcuts (1-6 to choose option, Enter for next)
   useEffect(() => {
+    if (stage === 'stage1_branch') return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (showExitConfirm) {
-        if (e.key === 'Escape') {
-          setShowExitConfirm(false);
-        }
+        if (e.key === 'Escape') setShowExitConfirm(false);
         return;
       }
-
-      const target = e.target as HTMLElement | null;
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) {
-        return;
-      }
-
-      // Numeric keys 1..6 map directly to options
-      if (/^[1-6]$/.test(e.key)) {
-        const idx = Number(e.key) - 1;
-        if (idx >= 0 && idx < currentQ.options.length) {
-          e.preventDefault();
-          handleSelectOption(currentQ.options[idx].score);
-        }
-        return;
-      }
-
-      if (e.key === 'ArrowRight' && selectedScore !== undefined) {
-        e.preventDefault();
-        handleNext();
-        return;
-      }
-
-      if (e.key === 'ArrowLeft' && safeIndex > 0) {
-        e.preventDefault();
-        handlePrev();
-        return;
-      }
-
-      if (
-        e.key === 'Enter' &&
-        selectedScore !== undefined &&
-        (!target || !target.dataset.navAction)
-      ) {
+      const num = Number(e.key);
+      if (num >= 1 && num <= currentQ.options.length) {
+        handleSelectOption(currentQ.options[num - 1].score);
+      } else if (e.key === 'Enter' && selectedScore !== undefined) {
         e.preventDefault();
         handleNext();
       }
     };
-
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [showExitConfirm, currentQ.options, selectedScore, safeIndex, handleSelectOption, handleNext, handlePrev]);
+  }, [currentQ.options, handleNext, handleSelectOption, selectedScore, showExitConfirm, stage]);
 
-  return (
-    <div className="w-full max-w-2xl mx-auto flex flex-col space-y-4 pb-28 lg:pb-12 pt-2 md:pt-5 px-4 md:px-6 animate-fadeIn">
-      {/* 1. Header with Back and Safe Exit */}
-      <div className="flex items-center justify-between gap-2">
-        <button
-          type="button"
-          data-nav-action="true"
-          onClick={handlePrev}
-          aria-label={safeIndex > 0 ? 'ย้อนกลับข้อก่อนหน้า' : 'กลับหน้าหลัก'}
-          className="w-10 h-10 rounded-full bg-white dark:bg-v-night-surface border border-slate-200 dark:border-v-night-border flex items-center justify-center text-v-slate dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-v-night-elevated active:scale-95 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-v-blue"
+  // =========================================================================
+  // STAGE 1 -> STAGE 2 OPTIONAL BRANCHING INTERSTITIAL (YELLOW / RED)
+  // =========================================================================
+  if (isSmartCheck && stage === 'stage1_branch' && stage1Decision) {
+    const who5Score = calculateRawScore(answers, 'who5');
+    const st5Score = calculateRawScore(answers, 'st5');
+    const isRed = stage1Decision.level === 'RED';
+
+    return (
+      <div className="w-full max-w-2xl mx-auto px-4 sm:px-6 pb-28 lg:pb-16 pt-2 space-y-5 animate-fadeIn">
+        {/* Top Color-Blocked Triage Header */}
+        <div
+          className={`rounded-squircle-lg dot-texture-light p-6 sm:p-7 shadow-card-clean space-y-4 ${
+            isRed ? 'bg-k-coral text-white' : 'bg-k-yellow text-k-ink'
+          }`}
         >
-          <ArrowLeft className="w-4 h-4" />
-        </button>
+          <div className="flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={handlePrev}
+              aria-label="กลับไปทบทวนคำตอบ"
+              className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors ${
+                isRed ? 'bg-white/20 hover:bg-white/30 text-white' : 'bg-black/10 hover:bg-black/15 text-k-ink'
+              }`}
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </button>
 
-        <div className="text-center min-w-0">
-          <h1 className="text-sm sm:text-base font-bold text-v-slate-dark dark:text-[#FFFBF2] truncate">
-            {isFull4D ? 'แบบประเมินสุขภาวะทางใจ 4 มิติ' : `ประเมินเฉพาะด้าน: ${DIMENSIONS_INFO[dimension].title}`}
-          </h1>
-          <p className="text-[11px] md:text-xs text-v-slate-muted dark:text-slate-400">
-            {isFull4D
-              ? `มิติที่ ${currentDimOrder}/4 • ${currentQ.dimensionName}`
-              : `${currentQ.dimensionName} • ${DIMENSIONS_INFO[dimension].time}`}
-          </p>
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-k-ink text-white text-[11px] font-extrabold">
+              <Check className="w-3.5 h-3.5 text-k-mint" /> Smart Check • จบช่วงที่ 1 แล้ว
+            </span>
+
+            <button
+              type="button"
+              onClick={handleRequestExit}
+              className={`px-3 py-1.5 rounded-full text-xs font-bold transition-colors ${
+                isRed ? 'bg-white/20 hover:bg-white/30 text-white' : 'bg-black/10 hover:bg-black/15 text-k-ink'
+              }`}
+            >
+              ออก
+            </button>
+          </div>
+
+          <div className="flex flex-col sm:flex-row items-center sm:items-start gap-4 text-center sm:text-left">
+            <Mascot color={isRed ? 'coral' : 'yellow'} size={86} animate={false} />
+            <div className="space-y-1.5 flex-1">
+              <h1 className="text-xl sm:text-2xl font-extrabold leading-snug">
+                {stage1Decision.headline}
+              </h1>
+              <p
+                className={`text-xs sm:text-sm font-medium leading-relaxed ${
+                  isRed ? 'text-white/95' : 'text-k-ink/85'
+                }`}
+              >
+                {stage1Decision.subtext}
+              </p>
+            </div>
+          </div>
+
+          {/* Stage 1 Quick Score Pills */}
+          <div className="grid grid-cols-2 gap-2.5 pt-1">
+            <div className="rounded-2xl bg-white/95 text-k-ink p-3 flex items-center justify-between shadow-xs">
+              <div>
+                <span className="text-[10px] font-extrabold text-k-muted block">WHO-5 สุขภาวะใจ</span>
+                <span className="text-sm font-extrabold tabular-nums">{who5Score} / 25 คะแนน</span>
+              </div>
+              <span
+                className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full ${
+                  who5Score >= 13 ? 'bg-k-mint-soft text-k-mint-deep' : 'bg-k-coral-soft text-k-coral-deep'
+                }`}
+              >
+                {who5Score >= 13 ? 'ปกติ' : 'ควรดูแล'}
+              </span>
+            </div>
+
+            <div className="rounded-2xl bg-white/95 text-k-ink p-3 flex items-center justify-between shadow-xs">
+              <div>
+                <span className="text-[10px] font-extrabold text-k-muted block">ST-5 ความเครียด</span>
+                <span className="text-sm font-extrabold tabular-nums">{st5Score} / 15 คะแนน</span>
+              </div>
+              <span
+                className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full ${
+                  st5Score <= 4
+                    ? 'bg-k-mint-soft text-k-mint-deep'
+                    : st5Score <= 7
+                      ? 'bg-k-yellow-soft text-k-yellow-deep'
+                      : 'bg-k-coral-soft text-k-coral-deep'
+                }`}
+              >
+                {st5Score <= 4 ? 'ปกติ' : st5Score <= 7 ? 'ปานกลาง' : 'สูง'}
+              </span>
+            </div>
+          </div>
         </div>
 
-        <button
-          type="button"
-          data-nav-action="true"
-          onClick={handleRequestExit}
-          className="text-xs text-v-slate-muted dark:text-slate-300 hover:text-v-rose dark:hover:text-rose-300 font-semibold px-3 py-1.5 rounded-full hover:bg-rose-50 dark:hover:bg-rose-500/15 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-v-rose"
-        >
-          ออก
-        </button>
+        {/* RED Triage Priority Bridge: Immediate Supara Center + 1323 Care */}
+        {stage1Decision.showUrgentCareBridge && (
+          <div className="bg-k-coral-soft rounded-squircle-lg p-5 border-2 border-k-coral/40 shadow-card-clean space-y-3.5">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-xl bg-k-coral text-white flex items-center justify-center shrink-0">
+                <HeartHandshake className="w-5 h-5" />
+              </div>
+              <div className="space-y-1">
+                <h2 className="text-sm sm:text-base font-extrabold text-k-coral-deep">
+                  แนะนำช่องทางดูแลใจเป็นอันดับแรก
+                </h2>
+                <p className="text-xs text-k-slate leading-relaxed font-medium">
+                  คุณสามารถนัดพบนักจิตวิทยาศูนย์ศุภระ ชั้น B3 อาคารทีปังกรรัศมีโชติ (ฟรีและเป็นความลับ 100%) หรือโทรสายด่วน 1323 ได้ทันทีโดยไม่ต้องทำแบบทดสอบต่อก็ได้ครับ
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-col sm:flex-row gap-2.5">
+              <Button variant="blue" size="lg" onClick={handleUrgentBookDirect} className="flex-1">
+                <Calendar className="w-4 h-4" /> นัดหมายศูนย์ศุภระเลย
+              </Button>
+              <a
+                href="tel:1323"
+                className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-full bg-k-coral text-white text-sm font-extrabold hover:bg-k-coral-deep transition-colors"
+              >
+                <Phone className="w-4 h-4" /> โทร 1323 (24 ชม.)
+              </a>
+            </div>
+          </div>
+        )}
+
+        {/* Optional Stage 2 Deep-Dive Selection (Never Forced!) */}
+        <div className="bg-white rounded-squircle-lg p-5 sm:p-6 border-2 border-k-border shadow-card-clean space-y-4">
+          <div className="space-y-1">
+            <span className="inline-block px-2.5 py-0.5 rounded-full bg-k-blue-soft text-k-blue-deep text-[11px] font-extrabold">
+              ทางเลือกเพิ่มเติม (ไม่บังคับ)
+            </span>
+            <h2 className="text-base sm:text-lg font-extrabold text-k-ink">
+              อยากเช็กเจาะลึกต้นตอเพิ่มเติมก่อนดูผลรวมไหมครับ?
+            </h2>
+            <p className="text-xs text-k-slate leading-relaxed">
+              เลือกเจาะลึกด้านที่ตรงกับใจตอนนี้ หรือกดข้ามเพื่อรับการ์ดสรุปผลจากช่วงที่ 1 ได้เลย
+            </p>
+          </div>
+
+          {/* Primary Stage 2 Button: Both CBI + GAD-7 */}
+          <Button
+            variant="primary"
+            size="lg"
+            fullWidth
+            onClick={() => startStage2(['cbi', 'gad7'])}
+            className="justify-between px-6"
+          >
+            <span className="flex items-center gap-2">
+              <Sparkles className="w-4 h-4 shrink-0" />
+              <span>เช็กเจาะลึกต่อทั้ง CBI + GAD-7 (~2 นาที)</span>
+            </span>
+            <ArrowRight className="w-4 h-4 shrink-0" />
+          </Button>
+
+          {/* Individual Optional Branch Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <button
+              type="button"
+              onClick={() => startStage2(['cbi'])}
+              className="p-4 rounded-2xl bg-k-surface border-2 border-k-border hover:border-k-coral text-left transition-all flex items-start gap-3 active:scale-[0.99]"
+            >
+              <div className="w-10 h-10 rounded-xl bg-k-coral-soft text-k-coral flex items-center justify-center shrink-0">
+                <BatteryCharging className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <span className="text-xs font-extrabold text-k-ink block">
+                  เช็กภาวะหมดไฟ (CBI)
+                </span>
+                <span className="text-[11px] text-k-muted block mt-0.5">
+                  6 ข้อ · 1 นาที — เหนื่อยล้าจากการเรียน/งาน
+                </span>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => startStage2(['gad7'])}
+              className="p-4 rounded-2xl bg-k-surface border-2 border-k-border hover:border-k-blue text-left transition-all flex items-start gap-3 active:scale-[0.99]"
+            >
+              <div className="w-10 h-10 rounded-xl bg-k-blue-soft text-k-blue flex items-center justify-center shrink-0">
+                <MessageCircleHeart className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <span className="text-xs font-extrabold text-k-ink block">
+                  เช็กความวิตกกังวล (GAD-7)
+                </span>
+                <span className="text-[11px] text-k-muted block mt-0.5">
+                  7 ข้อ · 1.5 นาที — คิดวน หยุดกังวลไม่ได้
+                </span>
+              </div>
+            </button>
+          </div>
+
+          {/* Mandatory Non-Forced Skip Option */}
+          <div className="pt-2 border-t border-k-border flex flex-col sm:flex-row items-center justify-between gap-3">
+            <Button
+              type="button"
+              variant="outline"
+              size="md"
+              fullWidth
+              onClick={finishWithStage1Only}
+            >
+              <span>ข้ามไปดูผลสรุปเลย (จากช่วงที่ 1)</span>
+              <ArrowRight className="w-4 h-4" />
+            </Button>
+          </div>
+        </div>
+
+        {/* Clinical Ethics & Safety Guardrail */}
+        <p className="text-[11px] text-center text-k-muted flex items-center justify-center gap-1.5 leading-relaxed">
+          <Info className="w-3.5 h-3.5 text-k-blue shrink-0" />
+          <span>เป็นการประเมินสุขภาวะเบื้องต้น ไม่ใช่การวินิจฉัยทางการแพทย์ • ประมวลผลบนอุปกรณ์ของคุณ 100%</span>
+        </p>
       </div>
+    );
+  }
 
-      {/* 2. Dimension Step Pills (Full 4D) & Overall Progress Tracker */}
-      <div className="bg-white dark:bg-v-night-surface rounded-squircle p-4 border border-slate-100 dark:border-v-night-border shadow-card space-y-3 transition-colors">
-        {isFull4D && (
-          <div className="grid grid-cols-4 gap-1.5 sm:gap-2" aria-label="ขั้นตอนทั้ง 4 มิติ">
-            {FULL_DIMENSIONS.map((dimKey, idx) => {
-              const meta = DIMENSION_META[dimKey];
-              const Icon = meta.icon;
-              const isActive = currentQ.dimension === dimKey;
-              const dimQs = questions.filter((q) => q.dimension === dimKey);
-              const isCompleted =
-                !isActive &&
-                idx < currentDimOrder - 1 &&
-                dimQs.every((q) => answers[q.id] !== undefined);
+  // =========================================================================
+  // QUESTION VIEW (Stage 1 / Stage 2 / Single Dimension)
+  // =========================================================================
+  const isSensitiveItem = currentQ.id === 'st5_5' || currentQ.id === 'cbi_3';
+  const activeStepPills: DimensionKey[] = isSmartCheck
+    ? stage === 'stage1'
+      ? ['who5', 'st5']
+      : ['who5', 'st5', ...stage2Dims]
+    : [];
 
+  return (
+    <div className="w-full max-w-2xl mx-auto px-4 sm:px-6 pb-28 lg:pb-16 pt-2 space-y-5">
+      {/* Top Color-Blocked Banner Header */}
+      <div
+        className={`rounded-squircle-lg dot-texture-light text-white p-5 sm:p-6 shadow-card-clean space-y-4 ${
+          stage === 'stage2' ? 'bg-k-coral' : 'bg-k-mint'
+        }`}
+      >
+        <div className="flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={handlePrev}
+            aria-label="ย้อนกลับ"
+            className="w-9 h-9 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center transition-colors"
+          >
+            <ArrowLeft className="w-4 h-4 text-white" />
+          </button>
+
+          <div className="text-center">
+            <span className="inline-block px-3 py-0.5 rounded-full bg-k-ink text-white text-[10px] font-extrabold mb-1">
+              {!isSmartCheck && dimension
+                ? `ตรวจเฉพาะด้าน • ${DIMENSIONS_INFO[dimension].name}`
+                : stage === 'stage1'
+                  ? 'Smart Check ช่วงที่ 1 • คัดกรองภาพรวม (1 นาที)'
+                  : 'Smart Check ช่วงที่ 2 • เจาะลึกต้นตอ'}
+            </span>
+            <h1 className="text-base sm:text-lg font-extrabold leading-tight">
+              {currentQ.dimensionName}
+            </h1>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleRequestExit}
+            className="px-3 py-1.5 rounded-full bg-white/20 hover:bg-white/30 text-xs font-bold transition-colors"
+          >
+            ออก
+          </button>
+        </div>
+
+        {/* Dynamic Smart Check Dimension Pills */}
+        {isSmartCheck && activeStepPills.length > 0 && (
+          <div
+            className="grid gap-1.5"
+            style={{ gridTemplateColumns: `repeat(${activeStepPills.length}, minmax(0, 1fr))` }}
+          >
+            {activeStepPills.map((dk) => {
+              const dimQs = getQuestionsForDimension(dk);
+              const isDone =
+                dimQs.every((q) => answers[q.id] !== undefined) && currentQ.dimension !== dk;
+              const isCurr = currentQ.dimension === dk;
               return (
                 <div
-                  key={dimKey}
-                  aria-current={isActive ? 'step' : undefined}
-                  className={`flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 py-2 px-1.5 rounded-xl border text-center transition-all duration-200 ${
-                    isActive
-                      ? 'bg-v-sky/30 dark:bg-sky-500/20 border-v-blue dark:border-sky-400 text-v-blue dark:text-sky-200 shadow-sm'
-                      : isCompleted
-                      ? 'bg-v-pastel-mint/60 dark:bg-emerald-500/15 border-v-mint/40 dark:border-emerald-400/35 text-emerald-700 dark:text-emerald-300'
-                      : 'bg-slate-50/80 dark:bg-v-night-elevated/60 border-slate-100 dark:border-v-night-border text-v-slate-muted dark:text-slate-400'
+                  key={dk}
+                  className={`py-1.5 px-2 rounded-xl text-center text-[11px] font-extrabold flex items-center justify-center gap-1 transition-all ${
+                    isCurr
+                      ? 'bg-k-ink text-white shadow-sm'
+                      : isDone
+                        ? 'bg-white text-k-mint-deep'
+                        : 'bg-white/20 text-white/85'
                   }`}
                 >
-                  {isCompleted ? (
-                    <span className="w-4 h-4 rounded-full bg-v-mint dark:bg-emerald-400 text-white dark:text-v-night-bg flex items-center justify-center shrink-0">
-                      <Check className="w-2.5 h-2.5 stroke-[3]" />
-                    </span>
-                  ) : (
-                    <Icon className="w-3.5 h-3.5 shrink-0" />
-                  )}
-                  <div className="leading-tight min-w-0">
-                    <span className="block text-[10px] sm:text-[11px] font-bold truncate">
-                      {meta.code}
-                    </span>
-                    <span className="hidden sm:block text-[9px] opacity-85 truncate">
-                      {meta.shortLabel}
-                    </span>
-                  </div>
+                  {isDone && <Check className="w-3 h-3 shrink-0" />}
+                  <span>{DIMENSIONS_INFO[dk].name}</span>
                 </div>
               );
             })}
           </div>
         )}
 
-        {/* Question Progress Header & Smooth Bar */}
-        <div className="space-y-2">
-          <div className="flex items-center justify-between gap-2 text-xs">
-            <span className="font-bold text-v-blue dark:text-sky-300 flex items-center gap-1.5 min-w-0 truncate">
-              <currentDimMeta.icon className="w-3.5 h-3.5 shrink-0" />
-              <span className="truncate">{currentQ.dimensionName}</span>
-              {isFull4D && (
-                <span className="text-[11px] font-medium text-v-slate-muted dark:text-slate-400 shrink-0">
-                  ({indexWithinDimension}/{dimensionQuestions.length})
-                </span>
-              )}
+        {/* Progress Track */}
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between text-xs font-bold text-white/95">
+            <span>
+              ข้อที่ {currentIndex + 1} จาก {questions.length}
             </span>
-
-            <div className="flex items-center gap-2 shrink-0">
-              <span className="text-v-slate dark:text-slate-300 font-semibold">
-                ข้อที่ {safeIndex + 1} / {questions.length}
-              </span>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-v-sky/30 dark:bg-sky-500/20 text-v-blue dark:text-sky-300">
-                {progressPercent}%
-              </span>
-            </div>
+            <span>{progressPercent}%</span>
           </div>
-
-          <div
-            className="w-full h-2.5 bg-slate-100 dark:bg-v-night-elevated rounded-full overflow-hidden relative"
-            role="progressbar"
-            aria-valuenow={progressPercent}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-label="ความคืบหน้าการทำแบบประเมิน"
-          >
+          <div className="w-full h-2.5 rounded-full bg-white/30 overflow-hidden">
             <div
-              className="h-full bg-gradient-to-r from-v-blue via-[#0EA5E9] to-[#38BDF8] dark:from-sky-500 dark:to-sky-300 rounded-full transition-all duration-300 ease-out"
+              className="h-full bg-k-ink rounded-full transition-all duration-300"
               style={{ width: `${progressPercent}%` }}
             />
           </div>
         </div>
       </div>
 
-      {/* 3. Mascot Companion Speech Bubble */}
-      <div className="flex items-center gap-3 bg-gradient-to-r from-v-cream via-[#FFFDF9] to-white dark:from-v-night-elevated dark:to-v-night-surface p-3 md:p-4 rounded-2xl border border-v-sky/45 dark:border-sky-400/25 shadow-sm transition-colors">
-        <div className="shrink-0 -my-1">
-          <Mascot state={mascotState} size={70} />
-        </div>
-        <div className="flex-1 bg-white dark:bg-v-night-bg/65 p-3 rounded-xl border border-slate-100 dark:border-v-night-border shadow-sm">
-          <p className="text-xs md:text-sm text-v-slate dark:text-slate-200 leading-relaxed">
-            {isSensitiveCrisisItem
-              ? 'คำถามข้อนี้อาจละเอียดอ่อนหน่อยนะครับ ตอบตามความจริงได้เลย น้องและทีมศูนย์ศุภระอยู่เคียงข้างคุณเสมอครับ'
-              : currentDimMeta.guidance}
-          </p>
-        </div>
+      {/* Mascot Companion Thought Strip */}
+      <div className="bg-k-surface rounded-2xl p-3.5 sm:p-4 border border-k-border flex items-center gap-3.5">
+        <Mascot color={theme.color} size={66} />
+        <p className="text-xs sm:text-sm text-k-slate font-medium leading-relaxed">{theme.hint}</p>
       </div>
 
-      {/* 4. Animated Question & Options Block (keyed on question ID for smooth transition feedback) */}
-      <div key={currentQ.id} className="space-y-3.5 animate-fadeIn">
-        {/* Question Card */}
-        <div className="bg-white dark:bg-v-night-surface rounded-squircle-lg p-5 md:p-6 border border-slate-100 dark:border-v-night-border shadow-cute dark:shadow-cute-night space-y-2.5 transition-colors">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-v-sky/35 dark:bg-sky-500/20 text-v-blue dark:text-sky-300 text-[11px] font-bold">
-              คำถามข้อที่ {safeIndex + 1}
-            </span>
-            <span className="text-[11px] text-v-slate-muted dark:text-slate-400 font-medium">
-              {currentDimMeta.timeframeHint}
-            </span>
+      {/* Sensitive Item Gentle Reassurance Card */}
+      {isSensitiveItem && (
+        <div className="bg-k-coral-soft border-2 border-k-coral/35 rounded-2xl p-4 space-y-2.5 animate-fadeIn">
+          <div className="flex items-start gap-2.5">
+            <HeartHandshake className="w-5 h-5 text-k-coral shrink-0 mt-0.5" />
+            <div>
+              <h3 className="text-xs sm:text-sm font-extrabold text-k-ink">
+                หากตอนนี้คุณกำลังรู้สึกหนักหนาจนรับไม่ไหว
+              </h3>
+              <p className="text-xs text-k-slate mt-0.5 leading-relaxed">
+                คุณไม่ต้องเผชิญเรื่องนี้คนเดียวนะครับ มีผู้เชี่ยวชาญพร้อมรับฟังคุณอย่างปลอดภัยตลอด 24 ชั่วโมง
+              </p>
+            </div>
           </div>
-          <h2 className="text-base sm:text-lg md:text-xl font-bold text-v-slate-dark dark:text-[#FFFBF2] leading-snug">
-            {currentQ.text}
-          </h2>
+          <div className="flex flex-wrap gap-2">
+            <a
+              href="tel:1323"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-k-coral text-white text-xs font-bold hover:bg-k-coral-deep transition-colors"
+            >
+              <Phone className="w-3.5 h-3.5" /> โทรสายด่วน 1323 (ฟรี 24 ชม.)
+            </a>
+            <a
+              href="tel:022443000"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white border border-k-coral text-k-coral text-xs font-bold hover:bg-k-coral-soft transition-colors"
+            >
+              <Building className="w-3.5 h-3.5" /> ศูนย์ศุภระ 02-244-3000
+            </a>
+          </div>
         </div>
+      )}
 
-        {/* Gentle Reassurance Banner for Sensitive Item (ST-5 item 5) */}
-        {isSensitiveCrisisItem && (
-          <div
-            role="note"
-            aria-label="ข้อความให้กำลังใจและช่องทางช่วยเหลือเร่งด่วน"
-            className="rounded-2xl p-4 bg-gradient-to-r from-v-pastel-rose/75 via-[#FFF6F7] to-white dark:from-rose-500/15 dark:via-[#2B223C] dark:to-v-night-surface border border-v-rose/30 dark:border-rose-400/35 space-y-2.5 animate-fadeIn"
-          >
-            <div className="flex items-start gap-2.5">
-              <div className="w-8 h-8 rounded-xl bg-v-rose/15 dark:bg-rose-500/25 text-v-rose dark:text-rose-300 flex items-center justify-center shrink-0 mt-0.5">
-                <HeartHandshake className="w-4 h-4" />
-              </div>
-              <div className="space-y-1">
-                <p className="text-xs md:text-sm font-bold text-rose-800 dark:text-rose-200">
-                  คุณไม่ได้ต้องเผชิญเรื่องนี้คนเดียวนะครับ
-                </p>
-                <p className="text-[11px] md:text-xs text-v-slate dark:text-slate-300 leading-relaxed">
-                  หากช่วงนี้รู้สึกหนักหนาเกินรับไหว สามารถโทรคุยกับผู้เชี่ยวชาญที่เป็นความลับได้ทันที หรือทำแบบประเมินต่อเพื่อรับการ์ดนัดหมายศูนย์ศุภระได้เลย
-                </p>
-              </div>
-            </div>
-            <div className="flex flex-wrap gap-2 pl-10">
-              <a
-                href="tel:1323"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-v-rose dark:bg-rose-500 text-white text-[11px] font-bold shadow-sm hover:bg-rose-600 transition-colors"
-              >
-                <PhoneCall className="w-3.5 h-3.5" /> สายด่วนสุขภาพจิต 1323 (24 ชม.)
-              </a>
-              <a
-                href="tel:022443000"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white dark:bg-v-night-elevated text-v-slate-dark dark:text-[#FFFBF2] border border-rose-200 dark:border-rose-400/30 text-[11px] font-semibold hover:bg-rose-50 dark:hover:bg-rose-500/15 transition-colors"
-              >
-                <PhoneCall className="w-3.5 h-3.5 text-v-rose dark:text-rose-300" /> ศูนย์ศุภระ 02-244-3000
-              </a>
-            </div>
-          </div>
-        )}
+      {/* Question Card */}
+      <div
+        key={currentQ.id}
+        className="bg-white rounded-squircle-lg p-6 sm:p-7 border-2 border-k-border shadow-card-clean space-y-4 animate-fadeIn"
+      >
+        <span className={`inline-block px-3 py-1 rounded-full text-xs font-extrabold ${theme.badgeText}`}>
+          คำถามข้อที่ {currentIndex + 1}
+        </span>
+        <h2 className="text-lg sm:text-xl font-extrabold text-k-ink leading-snug">{currentQ.text}</h2>
 
-        {/* Warm Care Nudge on High Burnout Sensitivity (CBI item 3 >= 3) */}
-        {isHighBurnoutItem && (
-          <div className="rounded-2xl p-3.5 bg-v-sun/60 dark:bg-sky-500/15 border border-v-yellow/35 dark:border-sky-400/30 flex items-center gap-2.5 animate-fadeIn">
-            <HeartHandshake className="w-4 h-4 text-amber-700 dark:text-sky-300 shrink-0" />
-            <p className="text-xs text-v-slate-dark dark:text-slate-200 leading-relaxed">
-              รู้สึกเหนื่อยล้าสะสมมากเลยใช่ไหมครับ หลังทำแบบประเมินเสร็จสามารถพักฝึกหายใจหรือนัดพูดคุยที่ศูนย์ศุภระได้เสมอครับ
-            </p>
-          </div>
-        )}
-
-        {/* Option Pills (Touch & Keyboard Ergonomic) */}
-        <div
-          role="radiogroup"
-          aria-label={currentQ.text}
-          className="grid grid-cols-1 md:grid-cols-2 gap-2.5"
-        >
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2">
           {currentQ.options.map((opt, idx) => {
             const isSelected = selectedScore === opt.score;
-            const spanFullOnDesktop = currentQ.options.length === 5 && idx === 4;
             return (
               <button
                 key={opt.score}
                 type="button"
-                role="radio"
-                aria-checked={isSelected}
                 onClick={() => handleSelectOption(opt.score)}
-                className={`group w-full min-h-[56px] p-3.5 md:p-4 rounded-2xl border-2 text-left transition-all duration-200 flex items-center justify-between gap-3 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-v-blue ${
-                  spanFullOnDesktop ? 'md:col-span-2' : ''
-                } ${
+                aria-pressed={isSelected}
+                className={`w-full p-4 rounded-2xl border-2 text-left transition-all flex items-center justify-between gap-2 active:scale-[0.98] ${
                   isSelected
-                    ? 'bg-v-sky/25 dark:bg-sky-500/20 border-v-blue dark:border-sky-400 text-v-slate-dark dark:text-[#FFFBF2] shadow-sm font-bold'
-                    : 'bg-white dark:bg-v-night-surface border-slate-200/90 dark:border-v-night-border text-v-slate dark:text-slate-200 hover:border-v-sky dark:hover:border-sky-400/50 hover:bg-slate-50/70 dark:hover:bg-v-night-elevated/70 font-medium'
+                    ? 'bg-k-ink border-k-ink text-white shadow-cta-dark font-bold'
+                    : 'bg-k-surface/60 border-k-border text-k-ink hover:border-k-ink/40 hover:bg-white font-semibold'
                 }`}
               >
-                <div className="flex items-center gap-3 min-w-0">
+                <span className="flex items-center gap-2.5 text-xs sm:text-sm leading-snug">
                   <span
-                    className={`w-6 h-6 rounded-lg text-[11px] font-bold flex items-center justify-center shrink-0 transition-colors ${
-                      isSelected
-                        ? 'bg-v-blue dark:bg-sky-400 text-white dark:text-v-night-bg'
-                        : 'bg-slate-100 dark:bg-v-night-elevated text-v-slate-muted dark:text-slate-400 group-hover:bg-v-sky/30 dark:group-hover:bg-sky-500/20 group-hover:text-v-blue dark:group-hover:text-sky-300'
+                    className={`hidden sm:inline-flex w-5 h-5 rounded-md text-[10px] font-extrabold items-center justify-center shrink-0 ${
+                      isSelected ? 'bg-white/20 text-white' : 'bg-white text-k-muted border border-k-border'
                     }`}
                   >
                     {idx + 1}
                   </span>
-                  <span className="text-xs sm:text-sm leading-snug">{opt.label}</span>
-                </div>
-
-                <div className="shrink-0">
-                  {isSelected ? (
-                    <CheckCircle2 className="w-5 h-5 text-v-blue dark:text-sky-300 fill-v-blue/15 dark:fill-sky-400/20" />
-                  ) : (
-                    <Circle className="w-5 h-5 text-slate-300 dark:text-slate-600 group-hover:text-v-sky dark:group-hover:text-sky-400/60 transition-colors" />
-                  )}
-                </div>
+                  <span>{opt.label}</span>
+                </span>
+                {isSelected ? (
+                  <CheckCircle2 className="w-5 h-5 text-k-mint shrink-0" />
+                ) : (
+                  <Circle className="w-5 h-5 text-gray-300 shrink-0" />
+                )}
               </button>
             );
           })}
         </div>
       </div>
 
-      {/* 5. Navigation Buttons */}
-      <div className="flex items-center gap-3 pt-2">
-        <Button
-          type="button"
-          data-nav-action="true"
-          variant="outline"
-          size="md"
-          onClick={handlePrev}
-          className="w-1/3"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          <span>{safeIndex === 0 ? 'หน้าหลัก' : 'ก่อนหน้า'}</span>
+      {/* Navigation Buttons */}
+      <div className="flex items-center gap-3 pt-1">
+        <Button variant="subtle" size="lg" onClick={handlePrev} className="w-1/3">
+          ก่อนหน้า
         </Button>
-
         <Button
-          type="button"
-          data-nav-action="true"
           variant="primary"
-          size="md"
+          size="lg"
           onClick={handleNext}
           disabled={selectedScore === undefined}
           className="w-2/3"
         >
-          {safeIndex === questions.length - 1 ? (
-            <>
-              <Sparkles className="w-4 h-4" /> ดูการ์ดสรุปผล
-            </>
+          {currentIndex === questions.length - 1 ? (
+            isSmartCheck && stage === 'stage1' ? (
+              <>
+                <Sparkles className="w-4 h-4" /> ประเมินผลช่วงที่ 1
+              </>
+            ) : (
+              <>
+                <Sparkles className="w-4 h-4" /> ดูการ์ดสรุปผลรวม
+              </>
+            )
           ) : (
             <>
               ข้อถัดไป <ArrowRight className="w-4 h-4" />
@@ -483,69 +647,43 @@ export function AssessmentScreen({ dimension, onComplete, onBack }: AssessmentSc
         </Button>
       </div>
 
-      {/* 6. Privacy Note & Subtle Desktop Keyboard Hint */}
-      <div className="flex flex-col items-center gap-1 pt-1 text-center">
-        <p className="text-[11px] md:text-xs text-v-slate-muted dark:text-slate-400 flex items-center justify-center gap-1.5">
-          <ShieldCheck className="w-3.5 h-3.5 text-v-mint dark:text-emerald-300 shrink-0" />
-          ประมวลผลบนเบราว์เซอร์ของคุณทันที ไม่มีการบันทึกประวัติส่วนตัว
-        </p>
-        <p className="hidden md:flex items-center justify-center gap-1.5 text-[11px] text-v-slate-muted/80 dark:text-slate-500">
-          <Keyboard className="w-3.5 h-3.5" />
-          ทางลัดคีย์บอร์ด: กดเลข 1–{currentQ.options.length} เพื่อเลือกคำตอบ และกด Enter เพื่อไปข้อถัดไป
-        </p>
-      </div>
+      <p className="text-[11px] text-center text-k-muted flex items-center justify-center gap-1.5 leading-relaxed">
+        <ShieldCheck className="w-3.5 h-3.5 text-k-mint-deep shrink-0" />
+        <span>ประมวลผลบนอุปกรณ์ของคุณเท่านั้น • เป็นการประเมินเบื้องต้น ไม่ใช่การวินิจฉัยทางการแพทย์</span>
+      </p>
 
-      {/* 7. Safe Exit Confirmation Modal */}
+      {/* Safe Exit Confirmation Modal */}
       {showExitConfirm && (
         <div
-          className="fixed inset-0 z-50 bg-slate-900/55 dark:bg-black/65 backdrop-blur-sm flex items-center justify-center p-4 animate-fadeIn"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="exit-confirm-title"
+          className="fixed inset-0 z-50 bg-k-ink/50 backdrop-blur-sm flex items-center justify-center p-4 animate-fadeIn"
           onClick={() => setShowExitConfirm(false)}
         >
           <div
-            className="bg-white dark:bg-v-night-surface rounded-squircle-lg max-w-sm w-full p-5 md:p-6 space-y-4 shadow-2xl border border-slate-200 dark:border-v-night-border relative"
+            className="bg-white rounded-squircle-lg max-w-sm w-full p-6 space-y-4 shadow-2xl border border-k-border relative animate-scaleIn"
             onClick={(e) => e.stopPropagation()}
           >
             <button
               type="button"
               onClick={() => setShowExitConfirm(false)}
               aria-label="ปิดหน้าต่าง"
-              className="absolute top-3.5 right-3.5 w-8 h-8 rounded-full bg-slate-100 dark:bg-v-night-elevated flex items-center justify-center text-v-slate dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-[#333B63] transition-colors"
+              className="absolute top-4 right-4 w-8 h-8 rounded-full bg-k-surface flex items-center justify-center text-k-muted hover:text-k-ink"
             >
               <X className="w-4 h-4" />
             </button>
 
-            <div className="flex flex-col items-center text-center space-y-2 pt-1">
-              <Mascot state="listening" size={72} animate={false} />
-              <h3 id="exit-confirm-title" className="text-base font-bold text-v-slate-dark dark:text-[#FFFBF2]">
-                ต้องการออกจากแบบประเมินหรือไม่?
-              </h3>
-              <p className="text-xs md:text-sm text-v-slate dark:text-slate-300 leading-relaxed">
-                คุณตอบไปแล้ว <span className="font-bold text-v-blue dark:text-sky-300">{answeredCount} จาก {questions.length} ข้อ</span> หากออกตอนนี้ คำตอบจะถูกล้างทันทีเพื่อความเป็นส่วนตัว
+            <div className="space-y-1.5 pt-1">
+              <h3 className="text-base font-extrabold text-k-ink">ต้องการออกจากแบบประเมินหรือไม่?</h3>
+              <p className="text-xs text-k-slate leading-relaxed">
+                คำตอบที่คุณเลือกไว้จะไม่ถูกบันทึกไว้ เพื่อรักษาความเป็นส่วนตัวสูงสุดครับ
               </p>
             </div>
 
-            <div className="flex flex-col sm:flex-row gap-2.5 pt-1">
-              <Button
-                type="button"
-                variant="outline"
-                size="md"
-                fullWidth
-                onClick={onBack}
-                className="border-rose-200 dark:border-rose-400/35 text-v-rose dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-500/15"
-              >
-                กลับหน้าหลัก
-              </Button>
-              <Button
-                type="button"
-                variant="primary"
-                size="md"
-                fullWidth
-                onClick={() => setShowExitConfirm(false)}
-              >
+            <div className="flex gap-2.5 pt-1">
+              <Button variant="primary" size="md" onClick={() => setShowExitConfirm(false)} className="flex-1">
                 ทำต่อให้เสร็จ
+              </Button>
+              <Button variant="subtle" size="md" onClick={onBack} className="flex-1 text-k-coral">
+                ออกกลับหน้าแรก
               </Button>
             </div>
           </div>

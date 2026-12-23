@@ -59,14 +59,12 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
   const [sessionEmail, setSessionEmail] = useState<string | null>(null);
   const [checkingAuth, setCheckingAuth] = useState(true);
 
-  // Login form state
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loginLoading, setLoginLoading] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
 
-  // Appointments state
   const [appointments, setAppointments] = useState<AppointmentRecord[]>([]);
   const [loadingData, setLoadingData] = useState(false);
   const [dataError, setDataError] = useState<string | null>(null);
@@ -107,7 +105,6 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
     };
   }, []);
 
-  // Load appointments once logged in
   const fetchAppointments = async () => {
     if (!supabase || !sessionEmail) return;
     setLoadingData(true);
@@ -258,12 +255,11 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `V-Smile-Appointments-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.download = `NMU-Smile-Appointments-${new Date().toISOString().slice(0, 10)}.csv`;
     link.click();
     URL.revokeObjectURL(url);
   };
 
-  // Statistics & per-tab counts
   const stats = useMemo(() => {
     return {
       total: appointments.length,
@@ -290,7 +286,6 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
     [stats]
   );
 
-  // Daily occupancy summary (active appointments)
   const scheduleSummary = useMemo(() => {
     const map: Record<string, { count: number; hasUrgent: boolean }> = {};
     appointments
@@ -307,7 +302,6 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
     return Object.entries(map);
   }, [appointments]);
 
-  // Filtered appointments
   const filteredAppointments = useMemo(() => {
     return appointments.filter((item) => {
       if (filter === 'high_risk' && !item.is_high_risk) return false;
@@ -333,113 +327,106 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
   > = {
     pending: {
       label: 'รอยืนยัน',
-      bg: 'bg-v-sky/45 dark:bg-sky-500/20',
-      text: 'text-v-blue dark:text-sky-300',
-      dot: 'bg-v-blue dark:bg-sky-300',
-      bar: 'bg-v-blue dark:bg-sky-400',
+      bg: 'bg-k-blue-soft',
+      text: 'text-k-blue-deep',
+      dot: 'bg-k-blue',
+      bar: 'bg-k-blue',
     },
     confirmed: {
       label: 'ยืนยันคิวแล้ว',
-      bg: 'bg-v-pastel-mint/85 dark:bg-emerald-500/20',
-      text: 'text-v-mint dark:text-emerald-300',
-      dot: 'bg-v-mint dark:bg-emerald-300',
-      bar: 'bg-v-mint dark:bg-emerald-400',
+      bg: 'bg-k-mint-soft',
+      text: 'text-k-mint-deep',
+      dot: 'bg-k-mint',
+      bar: 'bg-k-mint',
     },
     completed: {
       label: 'เสร็จสิ้น',
-      bg: 'bg-slate-100 dark:bg-slate-600/35',
-      text: 'text-v-slate dark:text-slate-300',
-      dot: 'bg-slate-400 dark:bg-slate-400',
-      bar: 'bg-slate-300 dark:bg-slate-600',
+      bg: 'bg-k-surface',
+      text: 'text-k-slate',
+      dot: 'bg-k-muted',
+      bar: 'bg-gray-300',
     },
     cancelled: {
       label: 'ยกเลิกแล้ว',
-      bg: 'bg-v-pastel-rose/75 dark:bg-rose-500/20',
-      text: 'text-v-rose dark:text-rose-300',
-      dot: 'bg-v-rose dark:bg-rose-300',
-      bar: 'bg-slate-300 dark:bg-slate-600',
+      bg: 'bg-k-coral-soft',
+      text: 'text-k-coral-deep',
+      dot: 'bg-k-coral',
+      bar: 'bg-gray-300',
     },
   };
 
   if (checkingAuth) {
     return (
       <div className="w-full min-h-[60vh] flex flex-col items-center justify-center gap-3">
-        <Loader2 className="w-7 h-7 animate-spin text-v-blue dark:text-sky-300" />
-        <span className="text-xs font-medium text-v-slate-muted dark:text-slate-400">
+        <Loader2 className="w-7 h-7 animate-spin text-k-blue" />
+        <span className="text-xs font-bold text-k-muted">
           กำลังตรวจสอบสิทธิ์เจ้าหน้าที่...
         </span>
       </div>
     );
   }
 
-  // LOGIN VIEW (When not authenticated)
+  // LOGIN VIEW (Light-Only Kodomamo Style)
   if (!sessionEmail) {
     return (
-      <div className="w-full max-w-md mx-auto flex flex-col space-y-5 pb-24 lg:pb-10 pt-4 md:pt-8 px-4 animate-fadeIn">
-        {/* Top Navigation Row */}
+      <div className="w-full max-w-md mx-auto flex flex-col space-y-5 pb-28 lg:pb-16 pt-4 px-4">
         <div className="flex items-center justify-between">
           <button
             type="button"
             onClick={onBack}
-            aria-label="กลับหน้าหลัก"
-            className="w-10 h-10 rounded-full bg-white dark:bg-v-night-surface border border-slate-200 dark:border-v-night-border flex items-center justify-center text-v-slate dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-v-night-elevated active:scale-95 transition-all shadow-xs"
+            aria-label="กลับหน้าแรก"
+            className="w-10 h-10 rounded-full bg-white border-2 border-k-border flex items-center justify-center text-k-ink hover:bg-k-surface active:scale-95 transition-all"
           >
             <ArrowLeft className="w-4 h-4" />
           </button>
 
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white dark:bg-v-night-surface border border-slate-200/80 dark:border-v-night-border text-xs font-bold text-v-blue dark:text-sky-300 shadow-xs">
-            <ShieldCheck className="w-3.5 h-3.5 text-v-mint dark:text-emerald-300" /> Staff Portal
+          <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-k-ink text-white text-xs font-extrabold">
+            <ShieldCheck className="w-3.5 h-3.5 text-k-mint" /> Staff Portal
           </span>
 
           <div className="w-10" />
         </div>
 
-        {/* Polished Staff Login Card */}
-        <div className="bg-white dark:bg-v-night-surface rounded-squircle-lg border border-slate-100 dark:border-v-night-border shadow-cute dark:shadow-cute-night overflow-hidden transition-colors">
-          {/* Warm Accent Header Strip */}
-          <div className="h-1.5 w-full bg-gradient-to-r from-v-blue via-sky-400 to-v-mint" />
+        <div className="bg-white rounded-squircle-lg border-2 border-k-border shadow-card-clean overflow-hidden">
+          <div className="h-2.5 w-full bg-k-blue" />
 
-          <div className="p-6 md:p-7 space-y-5">
+          <div className="p-6 sm:p-7 space-y-5">
             <div className="text-center space-y-2.5">
               <div className="flex justify-center">
-                <Mascot state="listening" size={88} />
+                <Mascot color="blue" size={92} />
               </div>
 
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-v-sky/40 dark:bg-sky-500/20 text-v-blue dark:text-sky-300 text-[11px] font-bold border border-v-blue/15 dark:border-sky-400/25">
-                <Lock className="w-3.5 h-3.5" /> เจ้าหน้าที่ศูนย์ศุภระ NMU
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-k-blue-soft text-k-blue-deep text-[11px] font-extrabold">
+                <Lock className="w-3.5 h-3.5" /> เจ้าหน้าที่ศูนย์ศุภระ NMU-Smile
               </div>
 
               <div className="space-y-1">
-                <h2 className="text-lg md:text-xl font-bold text-v-slate-dark dark:text-[#FFFBF2] tracking-tight">
+                <h1 className="text-xl font-extrabold text-k-ink tracking-tight">
                   เข้าสู่ระบบจัดการนัดหมาย
-                </h2>
-                <p className="text-xs text-v-slate dark:text-slate-300 leading-relaxed">
+                </h1>
+                <p className="text-xs text-k-slate leading-relaxed font-medium">
                   ลงชื่อเข้าใช้ด้วยบัญชีนักจิตวิทยาหรือเจ้าหน้าที่ เพื่อดูแลและยืนยันคิวรับคำปรึกษา
                 </p>
               </div>
             </div>
 
             {!isSupabaseConfigured ? (
-              <div className="p-4 rounded-2xl bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-400/30 text-xs text-rose-700 dark:text-rose-200 space-y-1.5">
-                <p className="font-bold flex items-center gap-1.5">
+              <div className="p-4 rounded-2xl bg-k-coral-soft border-2 border-k-coral/35 text-xs text-k-coral-deep space-y-1.5">
+                <p className="font-extrabold flex items-center gap-1.5">
                   <AlertTriangle className="w-4 h-4 shrink-0" /> ยังไม่ได้เชื่อมต่อระบบยืนยันตัวตน
                 </p>
-                <p className="leading-relaxed">
+                <p className="leading-relaxed font-medium">
                   กรุณาตั้งค่าการเชื่อมต่อฐานข้อมูล Supabase (VITE_SUPABASE_URL และ VITE_SUPABASE_ANON_KEY) เพื่อเปิดใช้งานระบบจัดการสำหรับเจ้าหน้าที่ครับ
                 </p>
               </div>
             ) : (
               <form onSubmit={handleLogin} className="space-y-4">
-                {/* Email Field */}
                 <div>
-                  <label
-                    htmlFor="staff-email"
-                    className="text-xs font-bold text-v-slate-dark dark:text-[#FFFBF2] block mb-1.5"
-                  >
+                  <label htmlFor="staff-email" className="text-xs font-extrabold text-k-ink block mb-1.5">
                     อีเมลเจ้าหน้าที่
                   </label>
                   <div className="relative">
-                    <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <Mail className="w-4 h-4 text-k-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <input
                       id="staff-email"
                       type="email"
@@ -448,21 +435,17 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="staff@nmu.ac.th"
-                      className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-v-night-border bg-slate-50/70 dark:bg-v-night-elevated text-xs text-v-slate-dark dark:text-[#FFFBF2] placeholder:text-slate-400 focus:outline-none focus:bg-white dark:focus:bg-v-night-elevated focus:border-v-blue dark:focus:border-sky-400 focus:ring-2 focus:ring-v-sky/50 dark:focus:ring-sky-400/20 transition-all"
+                      className="w-full pl-10 pr-3.5 py-2.5 rounded-2xl border-2 border-transparent bg-k-surface text-xs font-medium text-k-ink placeholder:text-k-muted focus:outline-none focus:bg-white focus:border-k-blue transition-all"
                     />
                   </div>
                 </div>
 
-                {/* Password Field with Show/Hide Toggle */}
                 <div>
-                  <label
-                    htmlFor="staff-password"
-                    className="text-xs font-bold text-v-slate-dark dark:text-[#FFFBF2] block mb-1.5"
-                  >
+                  <label htmlFor="staff-password" className="text-xs font-extrabold text-k-ink block mb-1.5">
                     รหัสผ่าน
                   </label>
                   <div className="relative">
-                    <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <Lock className="w-4 h-4 text-k-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <input
                       id="staff-password"
                       type={showPassword ? 'text' : 'password'}
@@ -471,13 +454,13 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="กรอกรหัสผ่านของคุณ"
-                      className="w-full pl-10 pr-11 py-2.5 rounded-xl border border-slate-200 dark:border-v-night-border bg-slate-50/70 dark:bg-v-night-elevated text-xs text-v-slate-dark dark:text-[#FFFBF2] placeholder:text-slate-400 focus:outline-none focus:bg-white dark:focus:bg-v-night-elevated focus:border-v-blue dark:focus:border-sky-400 focus:ring-2 focus:ring-v-sky/50 dark:focus:ring-sky-400/20 transition-all"
+                      className="w-full pl-10 pr-11 py-2.5 rounded-2xl border-2 border-transparent bg-k-surface text-xs font-medium text-k-ink placeholder:text-k-muted focus:outline-none focus:bg-white focus:border-k-blue transition-all"
                     />
                     <button
                       type="button"
                       onClick={() => setShowPassword((prev) => !prev)}
                       aria-label={showPassword ? 'ซ่อนรหัสผ่าน' : 'แสดงรหัสผ่าน'}
-                      className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-v-blue dark:hover:text-sky-300 hover:bg-slate-200/60 dark:hover:bg-v-night-border/60 absolute right-1.5 top-1/2 -translate-y-1/2 transition-colors"
+                      className="w-8 h-8 rounded-lg flex items-center justify-center text-k-muted hover:text-k-ink hover:bg-gray-200/60 absolute right-1.5 top-1/2 -translate-y-1/2 transition-colors"
                     >
                       {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
@@ -485,13 +468,13 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
                 </div>
 
                 {loginError && (
-                  <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-400/30 text-xs text-v-rose dark:text-rose-200 font-medium flex items-center gap-2">
+                  <div className="p-3 rounded-2xl bg-k-coral-soft border border-k-coral/35 text-xs text-k-coral-deep font-bold flex items-center gap-2">
                     <AlertTriangle className="w-4 h-4 shrink-0" />
                     <span>{loginError}</span>
                   </div>
                 )}
 
-                <Button type="submit" variant="primary" size="lg" fullWidth disabled={loginLoading}>
+                <Button type="submit" variant="dark" size="lg" fullWidth disabled={loginLoading}>
                   {loginLoading ? (
                     <>
                       <Loader2 className="w-4 h-4 animate-spin" /> กำลังตรวจสอบสิทธิ์...
@@ -505,12 +488,12 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
               </form>
             )}
 
-            <div className="pt-3 border-t border-slate-100 dark:border-v-night-border text-center space-y-1">
-              <p className="text-[11px] text-v-slate-muted dark:text-slate-400 flex items-center justify-center gap-1.5">
-                <MapPin className="w-3.5 h-3.5 text-v-blue dark:text-sky-300 shrink-0" />
+            <div className="pt-3 border-t border-k-border text-center space-y-1">
+              <p className="text-[11px] text-k-slate font-semibold flex items-center justify-center gap-1.5">
+                <MapPin className="w-3.5 h-3.5 text-k-blue shrink-0" />
                 <span>ศูนย์ศุภระ ชั้น B3 อาคารทีปังกรรัศมีโชติ</span>
               </p>
-              <p className="text-[10px] text-v-slate-muted dark:text-slate-400">
+              <p className="text-[10px] text-k-muted">
                 จำกัดการเข้าถึงเฉพาะเจ้าหน้าที่ที่ได้รับสิทธิ์ตามนโยบาย PDPA
               </p>
             </div>
@@ -524,30 +507,30 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
   const hasActiveFilterOrSearch = filter !== 'all' || searchQuery.trim().length > 0;
 
   return (
-    <div className="w-full flex flex-col space-y-5 pb-24 lg:pb-10 pt-3 md:pt-5 px-4 md:px-6 lg:px-8 animate-fadeIn">
-      {/* 1. Counselor Workspace Header Bar */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white dark:bg-v-night-surface p-4 md:p-5 rounded-squircle border border-slate-100 dark:border-v-night-border shadow-card transition-colors">
-        <div className="flex items-start sm:items-center gap-3">
+    <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pb-28 lg:pb-16 pt-2 space-y-6">
+      {/* 1. Counselor Workspace Banner Header */}
+      <div className="rounded-squircle-lg bg-k-blue dot-texture-light text-white p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-card-clean">
+        <div className="flex items-start sm:items-center gap-3.5">
           <button
             type="button"
             onClick={onBack}
-            aria-label="กลับหน้าหลัก"
-            className="w-9 h-9 rounded-xl bg-slate-100 dark:bg-v-night-elevated border border-slate-200/80 dark:border-v-night-border flex items-center justify-center text-v-slate dark:text-slate-200 hover:bg-slate-200/80 dark:hover:bg-[#333B63] shrink-0 transition-colors"
+            aria-label="กลับหน้าแรก"
+            className="w-10 h-10 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center shrink-0 transition-colors"
           >
-            <ArrowLeft className="w-4 h-4" />
+            <ArrowLeft className="w-5 h-5 text-white" />
           </button>
 
-          <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-v-blue to-sky-500 dark:from-sky-500 dark:to-indigo-500 text-white flex items-center justify-center shrink-0 shadow-sm">
+          <div className="w-11 h-11 rounded-2xl bg-k-ink text-k-mint flex items-center justify-center shrink-0">
             <ClipboardList className="w-5 h-5" />
           </div>
 
           <div className="min-w-0">
-            <h2 className="text-base md:text-lg font-bold text-v-slate-dark dark:text-[#FFFBF2] leading-tight">
-              ระบบจัดการนัดหมาย ศูนย์ศุภระ NMU
-            </h2>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-[11px] text-v-slate-muted dark:text-slate-400">
-              <span className="inline-flex items-center gap-1 text-v-slate dark:text-slate-300 font-medium truncate">
-                <ShieldCheck className="w-3.5 h-3.5 text-v-mint dark:text-emerald-300 shrink-0" />
+            <h1 className="text-base sm:text-xl font-extrabold leading-tight">
+              ระบบจัดการนัดหมาย NMU-Smile
+            </h1>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-xs text-white/85">
+              <span className="inline-flex items-center gap-1 font-semibold truncate">
+                <ShieldCheck className="w-3.5 h-3.5 text-k-yellow shrink-0" />
                 {sessionEmail}
               </span>
               {lastUpdated && (
@@ -560,141 +543,123 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" size="sm" onClick={fetchAppointments} disabled={loadingData}>
+          <button
+            type="button"
+            onClick={fetchAppointments}
+            disabled={loadingData}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white/20 hover:bg-white/30 text-white text-xs font-extrabold transition-colors disabled:opacity-50"
+          >
             <RefreshCw className={`w-3.5 h-3.5 ${loadingData ? 'animate-spin' : ''}`} /> รีเฟรช
-          </Button>
+          </button>
           <Button
-            variant="mint"
+            variant="primary"
             size="sm"
             onClick={handleExportCSV}
             disabled={filteredAppointments.length === 0}
           >
             <Download className="w-3.5 h-3.5" /> Export CSV ({filteredAppointments.length})
           </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={handleLogout}
-            className="text-v-rose dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-500/15"
-          >
+          <Button variant="coral" size="sm" onClick={handleLogout}>
             <LogOut className="w-3.5 h-3.5" /> ออกจากระบบ
           </Button>
         </div>
       </div>
 
-      {/* 2. Interactive KPI Summary Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        {/* Total */}
+      {/* 2. Interactive Colorful KPI Summary Cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
         <button
           type="button"
           onClick={() => setFilter('all')}
-          className={`text-left bg-white dark:bg-v-night-surface p-4 rounded-2xl border shadow-card transition-all hover:shadow-md active:scale-[0.99] ${
-            filter === 'all'
-              ? 'border-v-blue/50 dark:border-sky-400/50 ring-1 ring-v-blue/15 dark:ring-sky-400/20'
-              : 'border-slate-100 dark:border-v-night-border'
+          className={`text-left bg-white p-4 sm:p-5 rounded-squircle border-2 transition-all hover:-translate-y-0.5 ${
+            filter === 'all' ? 'border-k-ink shadow-card-clean' : 'border-k-border'
           }`}
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] text-v-slate dark:text-slate-300 font-bold">นัดหมายทั้งหมด</span>
-            <div className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-v-night-elevated text-v-slate-dark dark:text-slate-200 flex items-center justify-center shrink-0">
+            <span className="text-xs text-k-slate font-extrabold">นัดหมายทั้งหมด</span>
+            <div className="w-9 h-9 rounded-xl bg-k-surface text-k-ink flex items-center justify-center shrink-0">
               <ClipboardList className="w-4 h-4" />
             </div>
           </div>
-          <p className="text-2xl md:text-3xl font-bold text-v-slate-dark dark:text-[#FFFBF2] mt-2 tabular-nums">
+          <p className="text-2xl sm:text-3xl font-extrabold text-k-ink mt-2 tabular-nums">
             {stats.total}
           </p>
-          <p className="text-[10px] text-v-slate-muted dark:text-slate-400 mt-0.5">รายการสะสมทั้งหมด</p>
+          <p className="text-[11px] text-k-muted mt-0.5 font-medium">รายการสะสมทั้งหมด</p>
         </button>
 
-        {/* Pending */}
         <button
           type="button"
           onClick={() => setFilter('pending')}
-          className={`text-left bg-white dark:bg-v-night-surface p-4 rounded-2xl border shadow-card transition-all hover:shadow-md active:scale-[0.99] ${
-            filter === 'pending'
-              ? 'border-v-blue dark:border-sky-400 ring-1 ring-v-blue/25 dark:ring-sky-400/25'
-              : 'border-v-sky dark:border-sky-400/25'
+          className={`text-left bg-white p-4 sm:p-5 rounded-squircle border-2 transition-all hover:-translate-y-0.5 ${
+            filter === 'pending' ? 'border-k-blue shadow-card-clean' : 'border-k-border'
           }`}
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] text-v-blue dark:text-sky-300 font-bold">รอยืนยันคิว</span>
-            <div className="w-8 h-8 rounded-xl bg-v-sky/45 dark:bg-sky-500/20 text-v-blue dark:text-sky-300 flex items-center justify-center shrink-0">
+            <span className="text-xs text-k-blue-deep font-extrabold">รอยืนยันคิว</span>
+            <div className="w-9 h-9 rounded-xl bg-k-blue-soft text-k-blue-deep flex items-center justify-center shrink-0">
               <Clock className="w-4 h-4" />
             </div>
           </div>
-          <p className="text-2xl md:text-3xl font-bold text-v-blue dark:text-sky-300 mt-2 tabular-nums">
+          <p className="text-2xl sm:text-3xl font-extrabold text-k-blue mt-2 tabular-nums">
             {stats.pending}
           </p>
-          <p className="text-[10px] text-v-slate-muted dark:text-slate-400 mt-0.5">รอเจ้าหน้าที่ติดต่อกลับ</p>
+          <p className="text-[11px] text-k-muted mt-0.5 font-medium">รอเจ้าหน้าที่ติดต่อกลับ</p>
         </button>
 
-        {/* Confirmed */}
         <button
           type="button"
           onClick={() => setFilter('confirmed')}
-          className={`text-left bg-white dark:bg-v-night-surface p-4 rounded-2xl border shadow-card transition-all hover:shadow-md active:scale-[0.99] ${
-            filter === 'confirmed'
-              ? 'border-v-mint dark:border-emerald-400 ring-1 ring-v-mint/25 dark:ring-emerald-400/25'
-              : 'border-v-mint/30 dark:border-emerald-400/25'
+          className={`text-left bg-white p-4 sm:p-5 rounded-squircle border-2 transition-all hover:-translate-y-0.5 ${
+            filter === 'confirmed' ? 'border-k-mint shadow-card-clean' : 'border-k-border'
           }`}
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] text-v-mint dark:text-emerald-300 font-bold">ยืนยันนัดแล้ว</span>
-            <div className="w-8 h-8 rounded-xl bg-v-pastel-mint/80 dark:bg-emerald-500/20 text-v-mint dark:text-emerald-300 flex items-center justify-center shrink-0">
+            <span className="text-xs text-k-mint-deep font-extrabold">ยืนยันนัดแล้ว</span>
+            <div className="w-9 h-9 rounded-xl bg-k-mint-soft text-k-mint-deep flex items-center justify-center shrink-0">
               <CheckCircle2 className="w-4 h-4" />
             </div>
           </div>
-          <p className="text-2xl md:text-3xl font-bold text-v-mint dark:text-emerald-300 mt-2 tabular-nums">
+          <p className="text-2xl sm:text-3xl font-extrabold text-k-mint-deep mt-2 tabular-nums">
             {stats.confirmed}
           </p>
-          <p className="text-[10px] text-v-slate-muted dark:text-slate-400 mt-0.5">พร้อมรับคำปรึกษา ณ ศูนย์</p>
+          <p className="text-[11px] text-k-muted mt-0.5 font-medium">พร้อมรับคำปรึกษา ณ ศูนย์</p>
         </button>
 
-        {/* High Risk Active */}
         <button
           type="button"
           onClick={() => setFilter('high_risk')}
-          className={`text-left p-4 rounded-2xl border shadow-card transition-all hover:shadow-md active:scale-[0.99] ${
-            stats.highRiskActive > 0
-              ? 'bg-gradient-to-br from-[#FFF5F7] to-white dark:from-rose-500/15 dark:to-v-night-surface'
-              : 'bg-white dark:bg-v-night-surface'
-          } ${
-            filter === 'high_risk'
-              ? 'border-v-rose dark:border-rose-400 ring-1 ring-v-rose/25 dark:ring-rose-400/25'
-              : 'border-v-rose/30 dark:border-rose-400/30'
-          }`}
+          className={`text-left p-4 sm:p-5 rounded-squircle border-2 transition-all hover:-translate-y-0.5 ${
+            stats.highRiskActive > 0 ? 'bg-k-coral-soft' : 'bg-white'
+          } ${filter === 'high_risk' ? 'border-k-coral shadow-card-clean' : 'border-k-coral/35'}`}
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] text-v-rose dark:text-rose-300 font-bold">เคสเร่งด่วน</span>
-            <div className="w-8 h-8 rounded-xl bg-v-pastel-rose dark:bg-rose-500/20 text-v-rose dark:text-rose-300 flex items-center justify-center shrink-0">
+            <span className="text-xs text-k-coral-deep font-extrabold">เคสเร่งด่วน</span>
+            <div className="w-9 h-9 rounded-xl bg-k-coral text-white flex items-center justify-center shrink-0">
               <AlertTriangle className="w-4 h-4" />
             </div>
           </div>
-          <p className="text-2xl md:text-3xl font-bold text-v-rose dark:text-rose-300 mt-2 tabular-nums">
+          <p className="text-2xl sm:text-3xl font-extrabold text-k-coral-deep mt-2 tabular-nums">
             {stats.highRiskActive}
           </p>
-          <p className="text-[10px] text-v-slate-muted dark:text-slate-400 mt-0.5">High Risk ที่ยังรอติดตาม</p>
+          <p className="text-[11px] text-k-muted mt-0.5 font-medium">High Risk ที่ยังรอติดตาม</p>
         </button>
       </div>
 
       {/* 3. Active Schedule Sidebar + Appointment Queue */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Daily Schedule Sidebar */}
-        <div className="lg:col-span-4 space-y-3">
-          <div className="bg-white dark:bg-v-night-surface p-4 md:p-5 rounded-squircle border border-slate-100 dark:border-v-night-border shadow-card space-y-3.5 transition-colors">
+        <div className="lg:col-span-4 space-y-4">
+          <div className="bg-white p-5 rounded-squircle-lg border-2 border-k-border shadow-card-clean space-y-3.5">
             <div className="flex items-center justify-between gap-2">
-              <h3 className="text-xs md:text-sm font-bold text-v-slate-dark dark:text-[#FFFBF2] flex items-center gap-1.5">
-                <Calendar className="w-4 h-4 text-v-blue dark:text-sky-300" /> คิวนัดหมายรายวัน
-              </h3>
-              <span className="text-[10px] font-semibold text-v-slate-muted dark:text-slate-400">
-                ที่ยังเปิดอยู่
-              </span>
+              <h2 className="text-sm font-extrabold text-k-ink flex items-center gap-1.5">
+                <Calendar className="w-4 h-4 text-k-blue" /> คิวนัดหมายรายวัน
+              </h2>
+              <span className="text-[11px] font-bold text-k-muted">ที่ยังเปิดอยู่</span>
             </div>
 
             {scheduleSummary.length === 0 ? (
-              <div className="p-4 rounded-xl bg-slate-50 dark:bg-v-night-elevated/70 border border-slate-100 dark:border-v-night-border text-center space-y-1">
-                <Calendar className="w-5 h-5 text-slate-400 mx-auto" />
-                <p className="text-xs font-medium text-v-slate-muted dark:text-slate-400">
+              <div className="p-4 rounded-2xl bg-k-surface text-center space-y-1">
+                <Calendar className="w-5 h-5 text-k-muted mx-auto" />
+                <p className="text-xs font-semibold text-k-muted">
                   ยังไม่มีคิวนัดหมายที่เปิดอยู่
                 </p>
               </div>
@@ -708,34 +673,31 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
                       type="button"
                       key={dateLabel}
                       onClick={() => setSearchQuery(isActiveDate ? '' : dateLabel)}
-                      className={`w-full text-left p-3 rounded-xl border text-xs transition-all space-y-2 ${
+                      className={`w-full text-left p-3.5 rounded-2xl border-2 text-xs transition-all space-y-2 ${
                         isActiveDate
-                          ? 'bg-v-sky/25 dark:bg-sky-500/20 border-v-blue dark:border-sky-400 shadow-xs'
-                          : 'bg-slate-50/80 dark:bg-v-night-elevated border-slate-100 dark:border-v-night-border hover:border-v-sky dark:hover:border-sky-400/40'
+                          ? 'bg-k-blue-soft border-k-blue'
+                          : 'bg-k-surface border-transparent hover:border-k-border'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-bold text-v-slate-dark dark:text-[#FFFBF2] flex items-center gap-1.5">
+                        <span className="font-extrabold text-k-ink flex items-center gap-1.5">
                           {dateLabel}
                           {info.hasUrgent && (
                             <span
                               title="มีเคสเร่งด่วนในวันนี้"
-                              className="w-2 h-2 rounded-full bg-v-rose dark:bg-rose-400 inline-block"
+                              className="w-2 h-2 rounded-full bg-k-coral inline-block"
                             />
                           )}
                         </span>
-                        <span className="px-2 py-0.5 rounded-full bg-v-sky/50 dark:bg-sky-500/20 text-v-blue dark:text-sky-300 font-bold text-[11px] tabular-nums">
+                        <span className="px-2 py-0.5 rounded-full bg-white text-k-blue-deep font-extrabold text-[11px] tabular-nums border border-k-border">
                           {info.count} / {DAILY_SLOT_CAPACITY} คิว
                         </span>
                       </div>
 
-                      {/* Slot Occupancy Bar */}
-                      <div className="h-1.5 w-full rounded-full bg-slate-200/80 dark:bg-v-night-bg overflow-hidden">
+                      <div className="h-2 w-full rounded-full bg-gray-200 overflow-hidden">
                         <div
                           className={`h-full rounded-full transition-all ${
-                            info.count >= DAILY_SLOT_CAPACITY
-                              ? 'bg-v-rose dark:bg-rose-400'
-                              : 'bg-v-blue dark:bg-sky-400'
+                            info.count >= DAILY_SLOT_CAPACITY ? 'bg-k-coral' : 'bg-k-blue'
                           }`}
                           style={{ width: `${fillPercent}%` }}
                         />
@@ -746,41 +708,46 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
               </div>
             )}
 
-            <div className="pt-2.5 border-t border-slate-100 dark:border-v-night-border flex items-start gap-2 text-[11px] text-v-slate-muted dark:text-slate-400">
-              <MapPin className="w-3.5 h-3.5 text-v-mint dark:text-emerald-300 shrink-0 mt-0.5" />
-              <span>{CLINIC_LOCATION}</span>
+            <div className="pt-3 border-t border-k-border flex items-start gap-2 text-[11px] text-k-slate font-semibold">
+              <MapPin className="w-3.5 h-3.5 text-k-mint-deep shrink-0 mt-0.5" />
+              <a
+                href="https://maps.app.goo.gl/X3fiPzpkw4ECQNEUA"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hover:text-k-blue hover:underline transition-colors"
+              >
+                {CLINIC_LOCATION}
+              </a>
             </div>
           </div>
         </div>
 
         {/* Main Appointment Queue */}
-        <div className="lg:col-span-8 space-y-3.5">
+        <div className="lg:col-span-8 space-y-4">
           {/* Search + Filter Controls */}
-          <div className="bg-white dark:bg-v-night-surface p-4 rounded-squircle border border-slate-100 dark:border-v-night-border shadow-card space-y-3 transition-colors">
-            {/* Search Input with Quick-Clear */}
+          <div className="bg-white p-5 rounded-squircle-lg border-2 border-k-border shadow-card-clean space-y-3.5">
             <div className="relative">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search className="w-4 h-4 text-k-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="ค้นหารหัส BK-..., นามแฝง, LINE ID/เบอร์โทร, วันที่ หรือบันทึก..."
+                placeholder="ค้นหารหัส BK-..., นามแฝง, เบอร์โทรศัพท์, วันที่ หรือบันทึก..."
                 aria-label="ค้นหารายการนัดหมาย"
-                className="w-full pl-10 pr-10 py-2.5 rounded-xl border border-slate-200 dark:border-v-night-border bg-slate-50/80 dark:bg-v-night-elevated text-xs text-v-slate-dark dark:text-[#FFFBF2] placeholder:text-slate-400 focus:outline-none focus:bg-white dark:focus:bg-v-night-elevated focus:border-v-blue dark:focus:border-sky-400 focus:ring-2 focus:ring-v-sky/50 dark:focus:ring-sky-400/20 transition-all"
+                className="w-full pl-10 pr-10 py-2.5 rounded-2xl border-2 border-transparent bg-k-surface text-xs font-medium text-k-ink placeholder:text-k-muted focus:outline-none focus:bg-white focus:border-k-blue transition-all"
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
                   aria-label="ล้างคำค้นหา"
-                  className="w-6 h-6 rounded-full bg-slate-200/80 dark:bg-v-night-border text-v-slate dark:text-slate-200 hover:bg-slate-300 dark:hover:bg-slate-600 flex items-center justify-center absolute right-2.5 top-1/2 -translate-y-1/2 transition-colors"
+                  className="w-6 h-6 rounded-full bg-gray-200 text-k-ink hover:bg-gray-300 flex items-center justify-center absolute right-2.5 top-1/2 -translate-y-1/2 transition-colors"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
               )}
             </div>
 
-            {/* Filter Tabs with Active Count Badges */}
             <div className="flex flex-wrap gap-1.5">
               {(
                 [
@@ -801,24 +768,20 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
                     type="button"
                     key={tab.id}
                     onClick={() => setFilter(tab.id)}
-                    className={`px-3 py-1.5 rounded-full text-[11px] font-bold transition-all border inline-flex items-center gap-1.5 ${
+                    className={`px-3.5 py-1.5 rounded-full text-xs font-extrabold transition-all border inline-flex items-center gap-1.5 ${
                       isActive
                         ? isUrgentTab
-                          ? 'bg-v-rose dark:bg-rose-500 text-white border-v-rose dark:border-rose-500 shadow-xs'
-                          : 'bg-v-blue dark:bg-sky-500 text-white border-v-blue dark:border-sky-500 shadow-xs'
+                          ? 'bg-k-coral text-white border-k-coral'
+                          : 'bg-k-ink text-white border-k-ink'
                         : isUrgentTab
-                          ? 'bg-v-pastel-rose/60 dark:bg-rose-500/15 text-v-rose dark:text-rose-200 border-v-rose/30 dark:border-rose-400/30 hover:bg-v-pastel-rose'
-                          : 'bg-slate-50 dark:bg-v-night-elevated text-v-slate dark:text-slate-300 border-slate-200/80 dark:border-v-night-border hover:bg-slate-100 dark:hover:bg-[#333B63]'
+                          ? 'bg-k-coral-soft text-k-coral-deep border-k-coral/35 hover:bg-k-coral hover:text-white'
+                          : 'bg-k-surface text-k-slate border-transparent hover:bg-gray-200/80'
                     }`}
                   >
                     <span>{tab.label}</span>
                     <span
                       className={`text-[10px] px-1.5 py-0.5 rounded-full tabular-nums leading-none ${
-                        isActive
-                          ? 'bg-white/25 text-white'
-                          : isUrgentTab
-                            ? 'bg-v-rose/15 dark:bg-rose-400/20 text-v-rose dark:text-rose-200'
-                            : 'bg-slate-200/80 dark:bg-v-night-border text-v-slate dark:text-slate-300'
+                        isActive ? 'bg-white/25 text-white' : 'bg-white text-k-ink'
                       }`}
                     >
                       {count}
@@ -828,15 +791,14 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
               })}
             </div>
 
-            {/* Active Filter Result Strip */}
-            <div className="flex items-center justify-between text-[11px] text-v-slate-muted dark:text-slate-400 pt-1 border-t border-slate-100 dark:border-v-night-border">
+            <div className="flex items-center justify-between text-xs text-k-muted pt-2 border-t border-k-border">
               <span>
                 แสดง{' '}
-                <span className="font-bold text-v-slate-dark dark:text-[#FFFBF2] tabular-nums">
+                <span className="font-extrabold text-k-ink tabular-nums">
                   {filteredAppointments.length}
                 </span>{' '}
                 จากทั้งหมด{' '}
-                <span className="font-bold text-v-slate-dark dark:text-[#FFFBF2] tabular-nums">
+                <span className="font-extrabold text-k-ink tabular-nums">
                   {appointments.length}
                 </span>{' '}
                 รายการ
@@ -849,16 +811,16 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
                     setFilter('all');
                     setSearchQuery('');
                   }}
-                  className="text-v-blue dark:text-sky-300 font-bold hover:underline inline-flex items-center gap-1"
+                  className="text-k-blue-deep font-extrabold hover:underline inline-flex items-center gap-1"
                 >
-                  <X className="w-3 h-3" /> ล้างตัวกรอง
+                  <X className="w-3.5 h-3.5" /> ล้างตัวกรอง
                 </button>
               )}
             </div>
           </div>
 
           {dataError && (
-            <div className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-400/30 text-xs text-rose-700 dark:text-rose-200 flex items-center justify-between gap-2">
+            <div className="p-3.5 rounded-2xl bg-k-coral-soft border-2 border-k-coral/40 text-xs font-bold text-k-coral-deep flex items-center justify-between gap-2">
               <span className="flex items-center gap-2">
                 <AlertTriangle className="w-4 h-4 shrink-0" />
                 {dataError}
@@ -867,7 +829,7 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
                 type="button"
                 onClick={() => setDataError(null)}
                 aria-label="ปิดข้อความแจ้งเตือน"
-                className="p-1 rounded-lg hover:bg-rose-100 dark:hover:bg-rose-500/20"
+                className="p-1 rounded-lg hover:bg-white/60"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -876,22 +838,18 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
 
           {/* Appointments List */}
           {loadingData ? (
-            <div className="bg-white dark:bg-v-night-surface rounded-squircle p-12 flex flex-col items-center justify-center gap-2.5 border border-slate-100 dark:border-v-night-border shadow-card">
-              <Loader2 className="w-6 h-6 animate-spin text-v-blue dark:text-sky-300" />
-              <span className="text-xs text-v-slate-muted dark:text-slate-400">
-                กำลังโหลดรายการนัดหมาย...
-              </span>
+            <div className="bg-white rounded-squircle-lg p-12 flex flex-col items-center justify-center gap-2.5 border-2 border-k-border">
+              <Loader2 className="w-6 h-6 animate-spin text-k-blue" />
+              <span className="text-xs font-bold text-k-muted">กำลังโหลดรายการนัดหมาย...</span>
             </div>
           ) : appointments.length === 0 ? (
-            <div className="bg-white dark:bg-v-night-surface rounded-squircle p-10 text-center border border-slate-100 dark:border-v-night-border shadow-card space-y-3">
+            <div className="bg-white rounded-squircle-lg p-10 text-center border-2 border-k-border space-y-3">
               <div className="flex justify-center">
-                <Mascot state="listening" size={76} />
+                <Mascot color="mint" size={84} />
               </div>
               <div className="space-y-1">
-                <p className="text-sm font-bold text-v-slate-dark dark:text-[#FFFBF2]">
-                  ยังไม่มีรายการนัดหมายในระบบ
-                </p>
-                <p className="text-xs text-v-slate-muted dark:text-slate-400">
+                <p className="text-sm font-extrabold text-k-ink">ยังไม่มีรายการนัดหมายในระบบ</p>
+                <p className="text-xs text-k-muted">
                   เมื่อนักศึกษาหรือบุคลากรส่งคำขอนัดหมาย รายการจะแสดงที่นี่ทันที
                 </p>
               </div>
@@ -900,15 +858,13 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
               </Button>
             </div>
           ) : filteredAppointments.length === 0 ? (
-            <div className="bg-white dark:bg-v-night-surface rounded-squircle p-10 text-center border border-slate-100 dark:border-v-night-border shadow-card space-y-3">
-              <div className="w-11 h-11 rounded-2xl bg-slate-100 dark:bg-v-night-elevated text-slate-400 mx-auto flex items-center justify-center">
+            <div className="bg-white rounded-squircle-lg p-10 text-center border-2 border-k-border space-y-3">
+              <div className="w-12 h-12 rounded-2xl bg-k-surface text-k-muted mx-auto flex items-center justify-center">
                 <Search className="w-5 h-5" />
               </div>
               <div className="space-y-1">
-                <p className="text-sm font-bold text-v-slate-dark dark:text-[#FFFBF2]">
-                  ไม่พบรายการที่ตรงกับเงื่อนไข
-                </p>
-                <p className="text-xs text-v-slate-muted dark:text-slate-400">
+                <p className="text-sm font-extrabold text-k-ink">ไม่พบรายการที่ตรงกับเงื่อนไข</p>
+                <p className="text-xs text-k-muted">
                   ลองเปลี่ยนแถบสถานะหรือล้างคำค้นหาเพื่อดูรายการทั้งหมด
                 </p>
               </div>
@@ -924,7 +880,7 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
               </Button>
             </div>
           ) : (
-            <div className="space-y-3">
+            <div className="space-y-3.5">
               {filteredAppointments.map((appt) => {
                 const meta = statusMeta[appt.status];
                 const isUpdating = updatingId === appt.id;
@@ -935,40 +891,35 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
                 return (
                   <article
                     key={appt.id}
-                    className={`bg-white dark:bg-v-night-surface rounded-2xl border shadow-card overflow-hidden flex transition-all ${
-                      isActiveHighRisk
-                        ? 'border-v-rose/50 dark:border-rose-400/50 shadow-cute dark:shadow-cute-night'
-                        : 'border-slate-100 dark:border-v-night-border'
+                    className={`bg-white rounded-squircle border-2 shadow-card-clean overflow-hidden flex transition-all ${
+                      isActiveHighRisk ? 'border-k-coral' : 'border-k-border'
                     }`}
                   >
-                    {/* Left Priority / Status Visual Bar */}
+                    {/* Left Priority / Status Bar */}
                     <div
-                      className={`w-1.5 shrink-0 ${
-                        isActiveHighRisk ? 'bg-v-rose dark:bg-rose-400' : meta.bar
-                      }`}
+                      className={`w-2 shrink-0 ${isActiveHighRisk ? 'bg-k-coral' : meta.bar}`}
                     />
 
-                    {/* Card Main Body */}
                     <div className="flex-1 min-w-0">
                       {/* Card Top Row */}
                       <div
                         className={`px-4 py-3 flex flex-wrap items-center justify-between gap-2 border-b ${
                           isActiveHighRisk
-                            ? 'bg-rose-50/70 dark:bg-rose-500/10 border-rose-100 dark:border-rose-400/20'
-                            : 'border-slate-100 dark:border-v-night-border'
+                            ? 'bg-k-coral-soft border-k-coral/25'
+                            : 'border-k-border'
                         }`}
                       >
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-xs font-bold text-v-blue dark:text-sky-300 bg-v-sky/35 dark:bg-sky-500/20 px-2.5 py-0.5 rounded-lg tabular-nums">
+                          <span className="text-xs font-extrabold text-k-ink bg-white border border-k-border px-2.5 py-0.5 rounded-lg tabular-nums">
                             {appt.ref_code}
                           </span>
 
                           {appt.is_high_risk && (
                             <span
-                              className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full inline-flex items-center gap-1 ${
+                              className={`text-[10px] font-extrabold px-2.5 py-0.5 rounded-full inline-flex items-center gap-1 ${
                                 isActiveHighRisk
-                                  ? 'bg-v-rose dark:bg-rose-500 text-white'
-                                  : 'bg-v-pastel-rose dark:bg-rose-500/20 text-v-rose dark:text-rose-300'
+                                  ? 'bg-k-coral text-white'
+                                  : 'bg-k-coral-soft text-k-coral-deep'
                               }`}
                             >
                               <AlertTriangle className="w-3 h-3" /> เคสเร่งด่วน
@@ -976,14 +927,14 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
                           )}
 
                           <span
-                            className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full inline-flex items-center gap-1.5 ${meta.bg} ${meta.text}`}
+                            className={`text-[10px] font-extrabold px-2.5 py-0.5 rounded-full inline-flex items-center gap-1.5 ${meta.bg} ${meta.text}`}
                           >
                             <span className={`w-1.5 h-1.5 rounded-full ${meta.dot}`} />
                             {meta.label}
                           </span>
                         </div>
 
-                        <span className="text-[10px] text-v-slate-muted dark:text-slate-400 tabular-nums">
+                        <span className="text-[10px] font-semibold text-k-muted tabular-nums">
                           ส่งคำขอ:{' '}
                           {new Date(appt.created_at).toLocaleString('th-TH', {
                             dateStyle: 'short',
@@ -994,40 +945,39 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
 
                       {/* Card Details & Actions */}
                       <div className="p-4 space-y-3">
-                        {/* Date, Time & Nickname Grid */}
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
-                          <div className="flex flex-wrap items-center gap-2 text-v-slate-dark dark:text-[#FFFBF2]">
-                            <span className="inline-flex items-center gap-1.5 font-bold">
-                              <Calendar className="w-4 h-4 text-v-blue dark:text-sky-300 shrink-0" />
+                          <div className="flex flex-wrap items-center gap-2 text-k-ink">
+                            <span className="inline-flex items-center gap-1.5 font-extrabold">
+                              <Calendar className="w-4 h-4 text-k-blue shrink-0" />
                               {appt.appointment_date}
                             </span>
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 dark:bg-v-night-elevated text-v-slate-dark dark:text-slate-200 font-semibold">
-                              <Clock className="w-3.5 h-3.5 text-v-mint dark:text-emerald-300 shrink-0" />
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-k-surface text-k-ink font-bold">
+                              <Clock className="w-3.5 h-3.5 text-k-mint-deep shrink-0" />
                               {appt.time_slot}
                             </span>
                           </div>
 
-                          <div className="flex items-center gap-2 text-v-slate-dark dark:text-[#FFFBF2]">
-                            <User className="w-4 h-4 text-v-mint dark:text-emerald-300 shrink-0" />
+                          <div className="flex items-center gap-2 text-k-ink">
+                            <User className="w-4 h-4 text-k-mint-deep shrink-0" />
                             <span>
-                              นามแฝง: <span className="font-bold">{appt.nickname}</span>
+                              นามแฝง: <span className="font-extrabold">{appt.nickname}</span>
                             </span>
                           </div>
                         </div>
 
                         {/* Contact Strip with 1-Click Copy */}
-                        <div className="flex items-center justify-between gap-2 bg-slate-50 dark:bg-v-night-elevated px-3.5 py-2.5 rounded-xl border border-slate-100 dark:border-v-night-border text-xs">
-                          <div className="flex items-center gap-2 text-v-slate-dark dark:text-slate-200 min-w-0">
-                            <Phone className="w-3.5 h-3.5 text-v-blue dark:text-sky-300 shrink-0" />
-                            <span className="truncate font-medium">ติดต่อ: {appt.contact}</span>
+                        <div className="flex items-center justify-between gap-2 bg-k-surface px-3.5 py-2.5 rounded-2xl border border-k-border text-xs">
+                          <div className="flex items-center gap-2 text-k-ink min-w-0">
+                            <Phone className="w-3.5 h-3.5 text-k-blue shrink-0" />
+                            <span className="truncate font-semibold">ติดต่อ: {appt.contact}</span>
                           </div>
                           <button
                             type="button"
                             onClick={() => handleCopyContact(appt.id, appt.contact)}
-                            className={`text-[11px] font-bold px-2.5 py-1 rounded-lg flex items-center gap-1 shrink-0 transition-colors ${
+                            className={`text-[11px] font-extrabold px-2.5 py-1 rounded-full flex items-center gap-1 shrink-0 transition-colors ${
                               copiedId === appt.id
-                                ? 'bg-v-pastel-mint dark:bg-emerald-500/20 text-v-mint dark:text-emerald-300'
-                                : 'text-v-blue dark:text-sky-300 hover:bg-v-sky/30 dark:hover:bg-sky-500/15'
+                                ? 'bg-k-mint text-white'
+                                : 'bg-white text-k-ink border border-k-border hover:border-k-ink/40'
                             }`}
                           >
                             {copiedId === appt.id ? (
@@ -1042,25 +992,22 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
                           </button>
                         </div>
 
-                        {/* Initial Note from User */}
                         {appt.note && (
-                          <div className="text-xs text-v-slate dark:text-slate-300 bg-v-cream dark:bg-v-night-bg/50 p-3 rounded-xl border border-slate-100 dark:border-v-night-border leading-relaxed flex items-start gap-2">
-                            <MessageSquareText className="w-4 h-4 text-v-slate-muted dark:text-slate-400 shrink-0 mt-0.5" />
+                          <div className="text-xs text-k-slate bg-k-yellow-soft/60 p-3 rounded-2xl border border-k-yellow/35 leading-relaxed flex items-start gap-2">
+                            <MessageSquareText className="w-4 h-4 text-k-yellow-deep shrink-0 mt-0.5" />
                             <div>
-                              <span className="font-bold text-v-slate-dark dark:text-[#FFFBF2]">
-                                ข้อความเบื้องต้น:{' '}
-                              </span>
-                              <span>{appt.note}</span>
+                              <span className="font-extrabold text-k-ink">ข้อความเบื้องต้น: </span>
+                              <span className="font-medium">{appt.note}</span>
                             </div>
                           </div>
                         )}
 
                         {/* Action Buttons */}
-                        <div className="flex flex-wrap items-center justify-end gap-2 pt-1.5 border-t border-slate-100/80 dark:border-v-night-border/70">
+                        <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-k-border">
                           {appt.status === 'pending' && (
                             <>
                               <Button
-                                variant="mint"
+                                variant="primary"
                                 size="sm"
                                 disabled={isUpdating}
                                 onClick={() => handleUpdateStatus(appt.id, 'confirmed')}
@@ -1077,7 +1024,7 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
                                 size="sm"
                                 disabled={isUpdating}
                                 onClick={() => handleUpdateStatus(appt.id, 'cancelled')}
-                                className="text-v-rose dark:text-rose-300 border-rose-200 dark:border-rose-400/30 hover:bg-rose-50 dark:hover:bg-rose-500/15"
+                                className="text-k-coral-deep border-k-coral/35 hover:bg-k-coral-soft"
                               >
                                 <XCircle className="w-3.5 h-3.5" /> ยกเลิกคิว
                               </Button>
@@ -1087,7 +1034,7 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
                           {appt.status === 'confirmed' && (
                             <>
                               <Button
-                                variant="primary"
+                                variant="blue"
                                 size="sm"
                                 disabled={isUpdating}
                                 onClick={() => handleUpdateStatus(appt.id, 'completed')}
@@ -1104,7 +1051,7 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
                                 size="sm"
                                 disabled={isUpdating}
                                 onClick={() => handleUpdateStatus(appt.id, 'cancelled')}
-                                className="text-v-rose dark:text-rose-300 border-rose-200 dark:border-rose-400/30 hover:bg-rose-50 dark:hover:bg-rose-500/15"
+                                className="text-k-coral-deep border-k-coral/35 hover:bg-k-coral-soft"
                               >
                                 <XCircle className="w-3.5 h-3.5" /> ยกเลิกคิว
                               </Button>
@@ -1114,12 +1061,12 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
                           {(appt.status === 'completed' || appt.status === 'cancelled') && (
                             <>
                               {isConfirmingDelete ? (
-                                <div className="flex flex-wrap items-center gap-2 bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-400/30 px-3 py-1.5 rounded-xl animate-fadeIn">
-                                  <span className="text-[11px] font-bold text-v-rose dark:text-rose-200 flex items-center gap-1">
+                                <div className="flex flex-wrap items-center gap-2 bg-k-coral-soft border border-k-coral/35 px-3 py-1.5 rounded-full">
+                                  <span className="text-[11px] font-extrabold text-k-coral-deep flex items-center gap-1">
                                     <AlertTriangle className="w-3.5 h-3.5 shrink-0" /> ยืนยันลบถาวร?
                                   </span>
                                   <Button
-                                    variant="alert"
+                                    variant="coral"
                                     size="sm"
                                     disabled={isUpdating}
                                     onClick={() => handleDelete(appt.id)}
@@ -1146,7 +1093,7 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
                                   size="sm"
                                   disabled={isUpdating}
                                   onClick={() => setConfirmDeleteId(appt.id)}
-                                  className="text-v-slate-muted dark:text-slate-400 hover:text-v-rose dark:hover:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-500/15"
+                                  className="text-k-muted hover:text-k-coral-deep hover:bg-k-coral-soft"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" /> ลบรายการ
                                 </Button>

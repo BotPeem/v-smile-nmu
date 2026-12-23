@@ -1,6 +1,6 @@
 import { AssessmentResult, DimensionKey, DimensionScore } from '../types/assessment';
 import { DIMENSIONS_INFO } from '../data/assessments';
-import { Mascot, MascotState } from './Mascot';
+import { Mascot, MascotColor } from './Mascot';
 import {
   ShieldCheck,
   QrCode,
@@ -27,7 +27,7 @@ const TRIAGE_META: Record<
     label: string;
     sublabel: string;
     icon: typeof CheckCircle2;
-    mascotState: MascotState;
+    mascotColor: MascotColor;
     topBarClass: string;
     bannerClass: string;
     iconBgClass: string;
@@ -38,45 +38,41 @@ const TRIAGE_META: Record<
     label: 'เกณฑ์ปกติ • สุขภาพใจแข็งแรง',
     sublabel: 'รักษาสมดุลการพักผ่อนและพลังบวกนี้ต่อไปนะครับ',
     icon: CheckCircle2,
-    mascotState: 'welcome',
-    topBarClass: 'from-emerald-400 via-v-mint to-teal-400',
-    bannerClass:
-      'bg-emerald-50/85 dark:bg-emerald-500/15 border-emerald-200 dark:border-emerald-400/35',
-    iconBgClass: 'bg-v-mint dark:bg-emerald-500 text-white',
-    titleClass: 'text-emerald-800 dark:text-emerald-200',
+    mascotColor: 'mint',
+    topBarClass: 'bg-k-mint',
+    bannerClass: 'bg-k-mint-soft border-k-mint/40',
+    iconBgClass: 'bg-k-mint text-white',
+    titleClass: 'text-k-mint-deep',
   },
   mild: {
     label: 'เฝ้าระวังเล็กน้อย • มีความล้าสะสมบางส่วน',
     sublabel: 'ลองพักผ่อนให้เพียงพอ หรือแวะฝึกหายใจ Box Breathing 4-4-4-4',
     icon: Sparkles,
-    mascotState: 'listening',
-    topBarClass: 'from-amber-400 via-v-yellow to-sky-400',
-    bannerClass:
-      'bg-v-sun/70 dark:bg-v-night-elevated border-v-yellow/35 dark:border-amber-300/45',
-    iconBgClass: 'bg-v-yellow dark:bg-amber-400 text-white dark:text-v-night-bg',
-    titleClass: 'text-amber-900 dark:text-amber-200',
+    mascotColor: 'yellow',
+    topBarClass: 'bg-k-yellow',
+    bannerClass: 'bg-k-yellow-soft border-k-yellow/50',
+    iconBgClass: 'bg-k-yellow text-k-ink',
+    titleClass: 'text-k-yellow-deep',
   },
   moderate: {
     label: 'ควรได้รับคำปรึกษา • ใจเริ่มส่งสัญญาณเหนื่อย',
     sublabel: 'การได้พูดคุยกับนักจิตวิทยาศูนย์ศุภระจะช่วยให้เบาใจขึ้นมากครับ',
     icon: AlertCircle,
-    mascotState: 'caring_hug',
-    topBarClass: 'from-orange-400 via-orange-500 to-rose-400',
-    bannerClass:
-      'bg-orange-50/90 dark:bg-v-night-elevated border-orange-200 dark:border-orange-300/45',
-    iconBgClass: 'bg-orange-500 dark:bg-orange-400 text-white dark:text-v-night-bg',
-    titleClass: 'text-orange-900 dark:text-orange-200',
+    mascotColor: 'coral',
+    topBarClass: 'bg-k-coral',
+    bannerClass: 'bg-k-coral-soft border-k-coral/40',
+    iconBgClass: 'bg-k-coral text-white',
+    titleClass: 'text-k-coral-deep',
   },
   severe: {
     label: 'ควรได้รับการดูแลเร่งด่วน • มีทีมพร้อมรับฟังเสมอ',
     sublabel: 'คุณไม่ต้องแบกรับไว้คนเดียวนะครับ ศูนย์ศุภระและสายด่วน 1323 พร้อมช่วยทันที',
     icon: HeartHandshake,
-    mascotState: 'gentle_alert',
-    topBarClass: 'from-rose-400 via-v-rose to-pink-500',
-    bannerClass:
-      'bg-v-pastel-rose/75 dark:bg-rose-500/15 border-v-rose/30 dark:border-rose-400/40',
-    iconBgClass: 'bg-v-rose dark:bg-rose-500 text-white',
-    titleClass: 'text-rose-900 dark:text-rose-200',
+    mascotColor: 'coral',
+    topBarClass: 'bg-k-coral-deep',
+    bannerClass: 'bg-k-coral-soft border-k-coral/55',
+    iconBgClass: 'bg-k-coral-deep text-white',
+    titleClass: 'text-k-coral-deep',
   },
 };
 
@@ -88,24 +84,20 @@ const SEVERITY_STYLES: Record<
   }
 > = {
   normal: {
-    pillClass:
-      'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-500/20 dark:text-emerald-200 dark:border-emerald-400/35',
-    barClass: 'bg-emerald-500 dark:bg-emerald-400',
+    pillClass: 'bg-k-mint-soft text-k-mint-deep border-k-mint/35',
+    barClass: 'bg-k-mint',
   },
   mild: {
-    pillClass:
-      'bg-amber-50 text-amber-900 border-amber-200 dark:bg-v-night-surface dark:text-amber-200 dark:border-amber-300/50',
-    barClass: 'bg-amber-500 dark:bg-amber-300',
+    pillClass: 'bg-k-yellow-soft text-k-yellow-deep border-k-yellow/45',
+    barClass: 'bg-k-yellow',
   },
   moderate: {
-    pillClass:
-      'bg-orange-50 text-orange-900 border-orange-200 dark:bg-v-night-surface dark:text-orange-200 dark:border-orange-300/50',
-    barClass: 'bg-orange-500 dark:bg-orange-400',
+    pillClass: 'bg-orange-50 text-orange-800 border-orange-300',
+    barClass: 'bg-orange-500',
   },
   severe: {
-    pillClass:
-      'bg-rose-50 text-rose-800 border-rose-200 dark:bg-rose-500/20 dark:text-rose-200 dark:border-rose-400/40',
-    barClass: 'bg-rose-500 dark:bg-rose-400',
+    pillClass: 'bg-k-coral-soft text-k-coral-deep border-k-coral/40',
+    barClass: 'bg-k-coral',
   },
 };
 
@@ -113,28 +105,33 @@ const DIMENSION_UI: Record<
   DimensionKey,
   {
     icon: typeof Zap;
+    iconBg: string;
     iconClass: string;
     scaleNote: string;
   }
 > = {
   st5: {
     icon: Zap,
-    iconClass: 'text-amber-600 dark:text-amber-300',
+    iconBg: 'bg-k-yellow-soft',
+    iconClass: 'text-k-yellow-deep',
     scaleNote: 'คะแนน 0–15 • ค่ายิ่งต่ำยิ่งผ่อนคลาย',
   },
   who5: {
     icon: Sun,
-    iconClass: 'text-emerald-600 dark:text-emerald-300',
+    iconBg: 'bg-k-mint-soft',
+    iconClass: 'text-k-mint-deep',
     scaleNote: 'คะแนน 0–25 • ค่ายิ่งสูงยิ่งสุขภาวะทางใจดี',
   },
   cbi: {
     icon: BatteryCharging,
-    iconClass: 'text-orange-600 dark:text-orange-300',
+    iconBg: 'bg-k-coral-soft',
+    iconClass: 'text-k-coral-deep',
     scaleNote: 'สัดส่วน 0–100% • ค่ายิ่งต่ำยิ่งมีพลังใจ',
   },
   gad7: {
     icon: MessageCircleHeart,
-    iconClass: 'text-sky-600 dark:text-sky-300',
+    iconBg: 'bg-k-blue-soft',
+    iconClass: 'text-k-blue-deep',
     scaleNote: 'คะแนน 0–21 • ค่ายิ่งต่ำยิ่งสงบ',
   },
 };
@@ -142,63 +139,64 @@ const DIMENSION_UI: Record<
 export function SummaryCard({ result }: SummaryCardProps) {
   const triage = TRIAGE_META[result.overallTriage];
   const TriageIcon = triage.icon;
-  const mascotState: MascotState = result.needsCrisisHotline ? 'gentle_alert' : triage.mascotState;
+  const mascotColor: MascotColor = result.needsCrisisHotline ? 'coral' : triage.mascotColor;
 
   return (
     <article
-      id="v-smile-summary-card"
-      aria-label="การ์ดสรุปผลสุขภาวะทางใจ V-Smile"
-      className="w-full bg-white dark:bg-v-night-surface rounded-squircle-lg border-2 border-v-sky/65 dark:border-sky-400/30 shadow-cute dark:shadow-cute-night relative overflow-hidden transition-colors"
+      id="nmu-smile-summary-card"
+      aria-label="การ์ดสรุปผลสุขภาวะทางใจ NMU-Smile"
+      className="w-full bg-white rounded-squircle-lg border-2 border-k-border shadow-card-clean relative overflow-hidden"
     >
-      {/* Top Triage Accent Bar */}
-      <div className={`h-2 w-full bg-gradient-to-r ${triage.topBarClass}`} />
+      {/* Top Triage Color-Block Bar */}
+      <div className={`h-2.5 w-full ${triage.topBarClass}`} />
 
-      <div className="p-5 md:p-6 space-y-4">
+      <div className="p-5 sm:p-6 space-y-4">
         {/* 1. Header Meta Row */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-v-night-border pb-3">
-          <span className="text-[11px] font-bold px-3 py-1 rounded-full bg-v-sun dark:bg-sky-500/20 text-amber-900 dark:text-sky-200 border border-v-yellow/35 dark:border-sky-400/30 inline-flex items-center gap-1.5">
-            <Building2 className="w-3.5 h-3.5 shrink-0" /> ศูนย์ศุภระ ม.นวมินทราธิราช
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-k-border pb-3.5">
+          <span className="text-[11px] font-extrabold px-3 py-1 rounded-full bg-k-ink text-white inline-flex items-center gap-1.5">
+            <Building2 className="w-3.5 h-3.5 text-k-mint shrink-0" />
+            NMU-Smile • ศูนย์ศุภระ
           </span>
 
-          <div className="flex items-center gap-1.5 text-xs">
-            <span className="font-bold tabular-nums px-2.5 py-0.5 rounded-lg bg-slate-100 dark:bg-v-night-elevated text-v-slate-dark dark:text-[#FFFBF2] border border-slate-200/70 dark:border-v-night-border">
+          <div className="flex items-center gap-2 text-xs">
+            <span className="font-extrabold tabular-nums px-2.5 py-0.5 rounded-lg bg-k-surface text-k-ink border border-k-border">
               {result.cardId}
             </span>
-            <span className="text-v-slate-muted dark:text-slate-400 font-medium">
-              {result.timestamp}
-            </span>
+            <span className="text-k-muted font-semibold">{result.timestamp}</span>
           </div>
         </div>
 
         {/* 2. Overall Triage Summary Badge */}
-        <div className={`rounded-2xl p-3.5 border flex items-start gap-3 ${triage.bannerClass}`}>
-          <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 shadow-sm ${triage.iconBgClass}`}>
+        <div className={`rounded-2xl p-4 border-2 flex items-start gap-3 ${triage.bannerClass}`}>
+          <div
+            className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 shadow-sm ${triage.iconBgClass}`}
+          >
             <TriageIcon className="w-5 h-5" />
           </div>
           <div className="min-w-0 flex-1">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-v-slate-muted dark:text-slate-400">
+            <p className="text-[10px] font-extrabold uppercase tracking-wider text-k-muted">
               สรุประดับการคัดกรองเบื้องต้น
             </p>
-            <h3 className={`text-sm font-bold leading-snug mt-0.5 ${triage.titleClass}`}>
+            <h3 className={`text-sm sm:text-base font-extrabold leading-snug mt-0.5 ${triage.titleClass}`}>
               {triage.label}
             </h3>
-            <p className="text-[11px] md:text-xs text-v-slate dark:text-slate-300 mt-0.5 leading-relaxed">
+            <p className="text-xs text-k-slate mt-0.5 leading-relaxed font-medium">
               {triage.sublabel}
             </p>
           </div>
         </div>
 
-        {/* 3. Mascot Encouragement Card */}
-        <div className="flex items-center gap-3.5 bg-gradient-to-r from-v-pastel-rose/75 via-[#FFF7F8] to-white dark:from-rose-500/15 dark:via-[#292341] dark:to-v-night-elevated p-3.5 rounded-2xl border border-v-rose/20 dark:border-rose-400/25 shadow-sm">
-          <div className="shrink-0 -my-1">
-            <Mascot state={mascotState} size={74} />
+        {/* 3. Mascot Encouragement Banner */}
+        <div className="flex items-center gap-3.5 bg-k-surface p-4 rounded-2xl border border-k-border">
+          <div className="shrink-0">
+            <Mascot color={mascotColor} size={78} animate={false} />
           </div>
           <div className="flex-1 min-w-0">
-            <h4 className="text-xs font-bold text-rose-700 dark:text-rose-300 mb-1 flex items-center gap-1">
-              <span>น้อง V-Smile ขอมอบกำลังใจ</span>
+            <h4 className="text-xs font-extrabold text-k-coral-deep mb-1 flex items-center gap-1">
+              <span>น้องฟุกุ (NMU-Smile) ขอมอบกำลังใจ</span>
               <Heart className="w-3.5 h-3.5 fill-current shrink-0" />
             </h4>
-            <p className="text-xs md:text-sm text-v-slate-dark dark:text-[#FFFBF2] leading-relaxed font-medium">
+            <p className="text-xs sm:text-sm text-k-ink leading-relaxed font-semibold">
               {result.affirmation}
             </p>
           </div>
@@ -207,11 +205,13 @@ export function SummaryCard({ result }: SummaryCardProps) {
         {/* 4. 4-Dimension Visual Score Meters */}
         <div className="space-y-3 pt-1">
           <div className="flex items-center justify-between gap-2">
-            <h4 className="text-xs md:text-sm font-bold text-v-slate-dark dark:text-[#FFFBF2]">
+            <h4 className="text-xs sm:text-sm font-extrabold text-k-ink">
               ผลการประเมินสุขภาวะทางใจ
             </h4>
-            <span className="text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-v-sky/30 dark:bg-sky-500/20 text-v-blue dark:text-sky-300">
-              {result.isFullCheckup ? 'ประเมินครบ 4 มิติ' : 'ประเมินเฉพาะมิติ'}
+            <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-k-blue-soft text-k-blue-deep">
+              {result.dimensions.length > 1
+                ? `Smart Check • ${result.dimensions.length} มิติ`
+                : 'ประเมินเฉพาะมิติ'}
             </span>
           </div>
 
@@ -227,28 +227,32 @@ export function SummaryCard({ result }: SummaryCardProps) {
               return (
                 <div
                   key={dim.key}
-                  className="p-3.5 rounded-2xl bg-slate-50/85 dark:bg-v-night-elevated/85 border border-slate-100 dark:border-v-night-border space-y-2"
+                  className="p-3.5 rounded-2xl bg-k-surface border border-k-border space-y-2.5"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
-                      <DimIcon className={`w-4 h-4 shrink-0 ${dimUi.iconClass}`} />
-                      <span className="text-xs sm:text-sm font-bold text-v-slate-dark dark:text-[#FFFBF2]">
+                      <span
+                        className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${dimUi.iconBg} ${dimUi.iconClass}`}
+                      >
+                        <DimIcon className="w-4 h-4" />
+                      </span>
+                      <span className="text-xs sm:text-sm font-extrabold text-k-ink">
                         {dim.name}
                       </span>
-                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-white dark:bg-v-night-surface text-v-slate-muted dark:text-slate-300 border border-slate-200/70 dark:border-v-night-border">
+                      <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-white text-k-slate border border-k-border">
                         {info.name}
                       </span>
                     </div>
 
                     <span
-                      className={`font-bold px-2.5 py-0.5 rounded-full text-[11px] border tabular-nums ${sevStyle.pillClass}`}
+                      className={`font-extrabold px-2.5 py-0.5 rounded-full text-[11px] border tabular-nums ${sevStyle.pillClass}`}
                     >
                       {scoreText} • {dim.statusText}
                     </span>
                   </div>
 
-                  {/* Meter Bar with subtle quartile guide ticks */}
-                  <div className="w-full h-2.5 bg-slate-200/80 dark:bg-v-night-bg rounded-full overflow-hidden relative">
+                  {/* Meter Bar with subtle quartile ticks */}
+                  <div className="w-full h-2.5 bg-gray-200 rounded-full overflow-hidden relative">
                     <div
                       className={`h-full rounded-full transition-all duration-500 ${sevStyle.barClass}`}
                       style={{ width: `${Math.max(6, dim.percentage)}%` }}
@@ -257,16 +261,16 @@ export function SummaryCard({ result }: SummaryCardProps) {
                       aria-hidden="true"
                       className="pointer-events-none absolute inset-0 grid grid-cols-4"
                     >
-                      <span className="border-r border-white/40 dark:border-v-night-surface/50" />
-                      <span className="border-r border-white/40 dark:border-v-night-surface/50" />
-                      <span className="border-r border-white/40 dark:border-v-night-surface/50" />
+                      <span className="border-r border-white/60" />
+                      <span className="border-r border-white/60" />
+                      <span className="border-r border-white/60" />
                       <span />
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between gap-2 text-[10px] text-v-slate-muted dark:text-slate-400">
+                  <div className="flex items-center justify-between gap-2 text-[11px] text-k-muted">
                     <span>{dimUi.scaleNote}</span>
-                    <span className="font-semibold tabular-nums">{dim.percentage}%</span>
+                    <span className="font-bold text-k-slate tabular-nums">{dim.percentage}%</span>
                   </div>
                 </div>
               );
@@ -275,26 +279,31 @@ export function SummaryCard({ result }: SummaryCardProps) {
         </div>
 
         {/* 5. Footer: Clinic Location + PDPA Trust + Reference Stamp */}
-        <div className="bg-slate-50 dark:bg-v-night-elevated p-3.5 rounded-2xl border border-slate-100 dark:border-v-night-border space-y-2.5">
-          <div className="flex items-start gap-2 text-[11px] text-v-slate-dark dark:text-[#FFFBF2]">
-            <MapPin className="w-4 h-4 text-v-blue dark:text-sky-300 shrink-0 mt-0.5" />
-            <span className="font-semibold leading-snug">
+        <div className="bg-k-surface p-4 rounded-2xl border border-k-border space-y-3">
+          <div className="flex items-start gap-2 text-xs text-k-ink">
+            <MapPin className="w-4 h-4 text-k-blue shrink-0 mt-0.5" />
+            <a
+              href="https://maps.app.goo.gl/X3fiPzpkw4ECQNEUA"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-bold leading-snug hover:text-k-blue hover:underline transition-colors"
+            >
               ยื่นการ์ดนี้ได้ที่ ศูนย์ศุภระ ชั้น B3 อาคารทีปังกรรัศมีโชติ มหาวิทยาลัยนวมินทราธิราช
-            </span>
+            </a>
           </div>
 
-          <div className="flex items-center justify-between gap-3 pt-2 border-t border-slate-200/70 dark:border-v-night-border text-[10px] text-v-slate dark:text-slate-300">
+          <div className="flex items-center justify-between gap-3 pt-2.5 border-t border-k-border text-[11px] text-k-slate">
             <div className="flex items-center gap-2 min-w-0">
-              <ShieldCheck className="w-4 h-4 text-v-mint dark:text-emerald-300 shrink-0" />
+              <ShieldCheck className="w-4 h-4 text-k-mint-deep shrink-0" />
               <div className="leading-tight min-w-0">
-                <span className="font-bold text-v-blue dark:text-sky-300">Client-Side Only</span>
-                <p className="text-v-slate-muted dark:text-slate-400">
-                  ไม่มีการบันทึกประวัติสุขภาพส่วนตัวตามมาตรฐาน PDPA
+                <span className="font-extrabold text-k-ink">เป็นการประเมินสุขภาวะเบื้องต้น ไม่ใช่การวินิจฉัยทางการแพทย์</span>
+                <p className="text-k-muted">
+                  คำนวณบนอุปกรณ์ 100% (Client-Side Only) ไม่มีบันทึกประวัติส่วนตัวตามมาตรฐาน PDPA
                 </p>
               </div>
             </div>
 
-            <div className="w-9 h-9 rounded-xl bg-v-slate-dark dark:bg-v-night-bg border border-slate-700/50 dark:border-v-night-border text-white flex items-center justify-center shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-k-ink text-white flex items-center justify-center shrink-0">
               <QrCode className="w-5 h-5" />
             </div>
           </div>

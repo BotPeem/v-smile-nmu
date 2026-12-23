@@ -17,7 +17,12 @@ import {
   CalendarClock,
   CheckCircle2,
   Sparkles,
+  HelpCircle,
 } from 'lucide-react';
+
+interface FAQScreenProps {
+  onOpenAdmin?: () => void;
+}
 
 type FaqCategory = 'all' | 'privacy' | 'service' | 'emergency';
 
@@ -42,18 +47,18 @@ const FAQS: FaqItem[] = [
     q: 'มาพบศูนย์ศุภระ มีใครรู้ไหม? จะมีประวัติในคณะหรือเกรดหรือไม่?',
     a: 'เป็นความลับทางการแพทย์ 100% ครับ ข้อมูลทั้งหมดอยู่ภายใต้จรรยาบรรณวิชาชีพและกฎหมาย PDPA ไม่มีบุคคลภายนอก อาจารย์ คณะ หรือผู้บริหารสามารถเข้าถึงได้ และไม่มีการบันทึกลงในระบบทะเบียนประวัติการศึกษาหรือประวัติการทำงานใดๆ ทั้งสิ้น',
     icon: Lock,
-    iconBg: 'bg-v-pastel-mint/70 dark:bg-emerald-500/15',
-    iconColor: 'text-v-mint dark:text-emerald-300',
+    iconBg: 'bg-k-mint-soft',
+    iconColor: 'text-k-mint-deep',
   },
   {
     id: 'client-side-data',
     category: 'privacy',
     categoryLabel: 'ความเป็นส่วนตัว',
-    q: 'ข้อมูลการทำแบบประเมินบน V-Smile ถูกจัดเก็บไว้ที่ไหน?',
+    q: 'ข้อมูลการทำแบบประเมินบน NMU-Smile ถูกจัดเก็บไว้ที่ไหน?',
     a: 'คะแนนการประเมินทั้งหมดถูกคำนวณบนอุปกรณ์เบราว์เซอร์ของคุณ (Client-side) เท่านั้น ไม่มีการส่งคะแนนดิบไปเก็บไว้ในฐานข้อมูลกลาง คุณเป็นผู้ถือการ์ดสรุปผล (Summary Card) และตัดสินใจยื่นให้เจ้าหน้าที่ดูด้วยตนเองครับ',
     icon: Smartphone,
-    iconBg: 'bg-v-sky/40 dark:bg-sky-500/15',
-    iconColor: 'text-v-blue dark:text-sky-300',
+    iconBg: 'bg-k-blue-soft',
+    iconColor: 'text-k-blue-deep',
   },
   {
     id: 'no-judgment',
@@ -62,8 +67,8 @@ const FAQS: FaqItem[] = [
     q: 'นักจิตวิทยาจะตัดสินเราไหม และต้องเตรียมตัวอย่างไรก่อนมา?',
     a: 'นักจิตวิทยาจะไม่ตัดสิน ตำหนิ หรือตีตราใดๆ ทั้งสิ้น บรรยากาศในการพูดคุยเป็นกันเองเหมือนคุยกับคนที่รับฟังและเข้าใจอย่างลึกซึ้ง คุณไม่ต้องเตรียมเอกสารหรือคำพูดให้สมบูรณ์แบบ เพียงแค่มาเล่าในสิ่งที่สบายใจได้เลยครับ',
     icon: HeartHandshake,
-    iconBg: 'bg-v-sun dark:bg-amber-400/15',
-    iconColor: 'text-v-yellow dark:text-amber-300',
+    iconBg: 'bg-k-yellow-soft',
+    iconColor: 'text-k-yellow-deep',
   },
   {
     id: 'free-service',
@@ -72,8 +77,8 @@ const FAQS: FaqItem[] = [
     q: 'ค่าใช้จ่ายในการเข้ารับบริการที่ศูนย์ศุภระเป็นอย่างไร?',
     a: 'นักศึกษาและบุคลากรมหาวิทยาลัยนวมินทราธิราช (NMU) สามารถเข้ารับบริการปรึกษาได้ฟรี ไม่มีค่าใช้จ่าย เป็นสวัสดิการด้านสุขภาวะทางใจของมหาวิทยาลัยครับ',
     icon: BadgeCheck,
-    iconBg: 'bg-v-pastel-mint/70 dark:bg-emerald-500/15',
-    iconColor: 'text-v-mint dark:text-emerald-300',
+    iconBg: 'bg-k-mint-soft',
+    iconColor: 'text-k-mint-deep',
   },
   {
     id: 'visit-process',
@@ -82,8 +87,8 @@ const FAQS: FaqItem[] = [
     q: 'เมื่อนัดหมายแล้วต้องเดินทางไปที่ไหน และใช้เวลาพูดคุยนานเท่าไร?',
     a: `สามารถเดินทางมาพบนักจิตวิทยาด้วยตนเองที่ ${CLINIC_LOCATION} ในวันและเวลาที่เจ้าหน้าที่ยืนยันคิว โดยปกติใช้เวลาพูดคุยประมาณ 45–60 นาทีในห้องให้คำปรึกษาส่วนตัว หากต้องการเลื่อนคิวสามารถแจ้งผ่านช่องทางที่เจ้าหน้าที่ติดต่อยืนยันได้ทันทีครับ`,
     icon: CalendarClock,
-    iconBg: 'bg-v-sky/40 dark:bg-sky-500/15',
-    iconColor: 'text-v-blue dark:text-sky-300',
+    iconBg: 'bg-k-blue-soft',
+    iconColor: 'text-k-blue-deep',
   },
   {
     id: 'crisis-help',
@@ -92,19 +97,19 @@ const FAQS: FaqItem[] = [
     q: 'หากอยู่ในภาวะวิกฤตกลางดึก หรือต้องการคนรับฟังทันที ติดต่อที่ไหนได้บ้าง?',
     a: 'คุณสามารถกดโทรติดต่อ "สายด่วนสุขภาพจิต 1323" (กรมสุขภาพจิต) ได้ฟรีตลอด 24 ชั่วโมง หรือโทรศูนย์ศุภระ NMU 02-244-3000 ในวันและเวลาราชการ และในกรณีฉุกเฉินทางการแพทย์สามารถติดต่อห้องฉุกเฉินวชิรพยาบาลได้ทันทีครับ',
     icon: PhoneCall,
-    iconBg: 'bg-v-pastel-rose/80 dark:bg-rose-500/15',
-    iconColor: 'text-v-rose dark:text-rose-300',
+    iconBg: 'bg-k-coral-soft',
+    iconColor: 'text-k-coral-deep',
   },
 ];
 
 const PREP_CHECKLIST = [
   'ไม่ต้องเตรียมเอกสารหรือเรียงลำดับคำพูดให้เป๊ะ มาเพียงแค่หัวใจที่อยากระบายหรืออยากพักใจก็พอ',
-  'สามารถบันทึกภาพการ์ดสรุปผล (Summary Card) จาก V-Smile มายื่นให้นักจิตวิทยาเพื่อเริ่มคุยได้ง่ายขึ้น',
+  'สามารถบันทึกภาพการ์ดสรุปผล (Summary Card) จาก NMU-Smile มายื่นให้นักจิตวิทยาเพื่อเริ่มคุยได้ง่ายขึ้น',
   'เลือกเล่าเฉพาะเรื่องที่พร้อมและสบายใจ หากประเด็นไหนยังไม่พร้อมเล่า สามารถบอกได้ทันที',
   'ใช้เวลาพูดคุยรอบละประมาณ 45–60 นาที ในห้องส่วนตัวที่เป็นความลับและไร้การตัดสิน',
 ];
 
-export function FAQScreen() {
+export function FAQScreen({ onOpenAdmin }: FAQScreenProps) {
   const [openId, setOpenId] = useState<string | null>(FAQS[0].id);
   const [activeCategory, setActiveCategory] = useState<FaqCategory>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -144,62 +149,67 @@ export function FAQScreen() {
   ];
 
   return (
-    <div className="w-full flex flex-col space-y-5 pb-24 lg:pb-10 pt-2 md:pt-5 px-4 md:px-6 lg:px-8 animate-fadeIn">
-      {/* 1. Screen Header */}
-      <div className="text-center space-y-1">
-        <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-v-pastel-mint/70 dark:bg-emerald-500/15 text-v-mint dark:text-emerald-300 text-[11px] font-bold border border-v-mint/20 dark:border-emerald-400/25">
-          <ShieldCheck className="w-3.5 h-3.5" /> พื้นที่ปลอดภัย ไร้การตีตรา
+    <div className="w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pb-28 lg:pb-16 pt-2 space-y-6">
+      {/* 1. Kodomamo Sunny Yellow Banner Header */}
+      <div className="rounded-squircle-lg bg-k-yellow dot-texture-light text-k-ink p-5 sm:p-7 flex items-center justify-between gap-4 shadow-card-clean">
+        <div className="min-w-0">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-k-ink text-white text-[10px] font-extrabold mb-1.5">
+            <ShieldCheck className="w-3 h-3 text-k-mint" /> พื้นที่ปลอดภัย ไร้การตีตรา
+          </span>
+          <h1 className="text-xl sm:text-2xl font-extrabold flex items-center gap-2">
+            <HelpCircle className="w-6 h-6 shrink-0" /> ไขข้อข้องใจ &amp; สิทธิของคุณ
+          </h1>
+          <p className="text-xs sm:text-sm font-semibold text-k-ink/80 mt-0.5">
+            De-Stigma &amp; Confidentiality Policy — ศูนย์ศุภระ ม.นวมินทราธิราช
+          </p>
         </div>
-        <h2 className="text-base md:text-xl font-bold text-v-slate-dark dark:text-[#FFFBF2] tracking-tight">
-          ไขข้อข้องใจ &amp; สิทธิของคุณ
-        </h2>
-        <p className="text-[11px] md:text-xs text-v-blue dark:text-sky-300 font-medium">
-          De-Stigma &amp; Confidentiality Policy — ศูนย์ศุภระ ม.นวมินทราธิราช
-        </p>
+        <div className="hidden sm:block shrink-0">
+          <Mascot color="yellow" size={82} animate={false} />
+        </div>
       </div>
 
       {/* 2. Balanced 2-Column Responsive Layout */}
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
-        {/* Left Column: Encouragement + Preparation Checklist + Supara Center Card */}
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
+        {/* Left Column: Encouragement + Checklist + Supara Center Directory */}
         <div className="md:col-span-5 space-y-4">
-          {/* De-Stigma Hero Encouragement Card */}
-          <div className="bg-gradient-to-br from-v-pastel-mint/80 via-[#F4FDF7] to-white dark:from-emerald-500/15 dark:via-[#1E2E3B] dark:to-v-night-surface p-4 md:p-5 rounded-squircle border border-v-mint/25 dark:border-emerald-400/30 shadow-card flex items-center gap-3.5 transition-colors">
-            <div className="shrink-0 -my-1">
-              <Mascot state="caring_hug" size={76} />
+          {/* De-Stigma Encouragement Card */}
+          <div className="bg-k-mint-soft p-5 rounded-squircle-lg border-2 border-k-mint/35 shadow-card-clean flex items-center gap-3.5">
+            <div className="shrink-0">
+              <Mascot color="mint" size={76} animate={false} />
             </div>
             <div>
-              <h3 className="text-xs md:text-sm font-bold text-v-slate-dark dark:text-[#FFFBF2] leading-snug">
+              <h2 className="text-sm font-extrabold text-k-ink leading-snug">
                 การดูแลใจ คือการดูแลตัวเอง
-              </h3>
-              <p className="text-[11px] md:text-xs text-v-slate dark:text-slate-300 mt-1 leading-relaxed">
+              </h2>
+              <p className="text-xs text-k-slate mt-1 leading-relaxed font-medium">
                 การขอความช่วยเหลือไม่ใช่ความอ่อนแอ แต่คือความกล้าหาญในการดูแลสุขภาวะของตนเอง คุณไม่จำเป็นต้องรอให้ไม่ไหวก่อนถึงจะมาคุยกันได้นะครับ
               </p>
             </div>
           </div>
 
-          {/* Warm Reassurance Checklist: Prepare Before Seeing a Psychologist */}
-          <div className="bg-white dark:bg-v-night-surface rounded-squircle p-4 md:p-5 border border-slate-100 dark:border-v-night-border shadow-card space-y-3.5 transition-colors">
+          {/* Warm Reassurance Checklist */}
+          <div className="bg-white rounded-squircle-lg p-5 border-2 border-k-border shadow-card-clean space-y-3.5">
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-v-sun dark:bg-amber-400/15 text-v-yellow dark:text-amber-300 flex items-center justify-center shrink-0">
-                <Sparkles className="w-4 h-4" />
+              <div className="w-10 h-10 rounded-xl bg-k-yellow-soft text-k-yellow-deep flex items-center justify-center shrink-0">
+                <Sparkles className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-xs md:text-sm font-bold text-v-slate-dark dark:text-[#FFFBF2]">
+                <h3 className="text-sm font-extrabold text-k-ink">
                   เตรียมตัวก่อนพบนักจิตวิทยา
                 </h3>
-                <p className="text-[11px] text-v-slate-muted dark:text-slate-400">
+                <p className="text-[11px] text-k-muted font-medium">
                   เช็กลิสต์สบายใจสำหรับผู้ที่มาคุยครั้งแรก
                 </p>
               </div>
             </div>
 
-            <ul className="space-y-2.5 pt-2 border-t border-slate-100 dark:border-v-night-border">
+            <ul className="space-y-2.5 pt-3 border-t border-k-border">
               {PREP_CHECKLIST.map((item, index) => (
                 <li
                   key={index}
-                  className="flex items-start gap-2.5 text-xs text-v-slate dark:text-slate-300 leading-relaxed"
+                  className="flex items-start gap-2.5 text-xs text-k-slate font-medium leading-relaxed"
                 >
-                  <CheckCircle2 className="w-4 h-4 text-v-mint dark:text-emerald-300 shrink-0 mt-0.5" />
+                  <CheckCircle2 className="w-4 h-4 text-k-mint-deep shrink-0 mt-0.5" />
                   <span>{item}</span>
                 </li>
               ))}
@@ -207,56 +217,60 @@ export function FAQScreen() {
           </div>
 
           {/* Supara Center Directory Card with 1-Tap Tel Links */}
-          <div className="bg-white dark:bg-v-night-surface rounded-squircle p-4 md:p-5 border border-v-sky/70 dark:border-v-night-border shadow-card space-y-3.5 transition-colors">
+          <div className="bg-white rounded-squircle-lg p-5 border-2 border-k-border shadow-card-clean space-y-3.5">
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-v-sky/40 dark:bg-sky-500/20 text-v-blue dark:text-sky-300 flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-xl bg-k-blue-soft text-k-blue-deep flex items-center justify-center shrink-0">
                 <Building2 className="w-5 h-5" />
               </div>
               <div>
-                <h4 className="text-xs md:text-sm font-bold text-v-slate-dark dark:text-[#FFFBF2]">
+                <h4 className="text-sm font-extrabold text-k-ink">
                   ศูนย์ศุภระ มหาวิทยาลัยนวมินทราธิราช
                 </h4>
-                <p className="text-[10px] md:text-xs text-v-slate-muted dark:text-slate-400">
+                <p className="text-[11px] text-k-muted font-medium">
                   ศูนย์บริการสุขภาพจิตและให้คำปรึกษา
                 </p>
               </div>
             </div>
 
-            <div className="space-y-2.5 text-xs text-v-slate dark:text-slate-300 border-t border-slate-100 dark:border-v-night-border pt-3">
+            <div className="space-y-2.5 text-xs text-k-slate border-t border-k-border pt-3">
               <div className="flex items-start gap-2.5">
-                <MapPin className="w-4 h-4 text-v-blue dark:text-sky-300 shrink-0 mt-0.5" />
-                <span className="font-medium text-v-slate-dark dark:text-[#FFFBF2] leading-relaxed">
+                <MapPin className="w-4 h-4 text-k-blue shrink-0 mt-0.5" />
+                <a
+                  href="https://maps.app.goo.gl/X3fiPzpkw4ECQNEUA"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-bold text-k-ink hover:text-k-blue hover:underline leading-relaxed transition-colors"
+                >
                   {CLINIC_LOCATION}
-                </span>
+                </a>
               </div>
 
               <div className="flex items-center gap-2.5">
-                <Clock className="w-4 h-4 text-v-mint dark:text-emerald-300 shrink-0" />
-                <span>เปิดให้บริการ: จันทร์ - ศุกร์ เวลา 08:30 - 16:30 น.</span>
+                <Clock className="w-4 h-4 text-k-mint-deep shrink-0" />
+                <span className="font-medium">เปิดให้บริการ: จันทร์ - ศุกร์ เวลา 08:30 - 16:30 น.</span>
               </div>
             </div>
 
-            {/* Quick-Action 1-Tap Tel Links */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 gap-2 pt-1">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 gap-2.5 pt-1">
               <a
                 href="tel:022443000"
-                className="py-2.5 px-3 rounded-xl bg-v-sky/35 dark:bg-sky-500/20 border border-v-blue/25 dark:border-sky-400/35 text-v-blue dark:text-sky-200 text-xs font-bold flex items-center justify-center gap-2 hover:bg-v-sky/55 dark:hover:bg-sky-500/30 active:scale-[0.98] transition-all"
+                className="py-2.5 px-3.5 rounded-2xl bg-k-blue-soft border border-k-blue/25 text-k-blue-deep text-xs font-extrabold flex items-center justify-center gap-2 hover:bg-k-blue hover:text-white active:scale-[0.98] transition-all"
               >
                 <Phone className="w-3.5 h-3.5 shrink-0" />
                 <span className="flex flex-col text-left leading-tight">
                   <span>02-244-3000</span>
-                  <span className="text-[10px] font-medium opacity-85">โทรศูนย์ศุภระ NMU</span>
+                  <span className="text-[10px] font-semibold opacity-80">โทรศูนย์ศุภระ NMU</span>
                 </span>
               </a>
 
               <a
                 href="tel:1323"
-                className="py-2.5 px-3 rounded-xl bg-v-rose dark:bg-rose-500 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-xs hover:bg-[#e11d48] dark:hover:bg-rose-400 active:scale-[0.98] transition-all"
+                className="py-2.5 px-3.5 rounded-2xl bg-k-coral text-white text-xs font-extrabold flex items-center justify-center gap-2 shadow-sm hover:bg-k-coral-deep active:scale-[0.98] transition-all"
               >
                 <PhoneCall className="w-3.5 h-3.5 shrink-0" />
                 <span className="flex flex-col text-left leading-tight">
                   <span>โทร 1323</span>
-                  <span className="text-[10px] font-medium text-rose-100">สายด่วนฟรี 24 ชม.</span>
+                  <span className="text-[10px] font-semibold text-white/85">สายด่วนฟรี 24 ชม.</span>
                 </span>
               </a>
             </div>
@@ -264,42 +278,36 @@ export function FAQScreen() {
         </div>
 
         {/* Right Column: Search, Category Pills & Smooth Topic Accordions */}
-        <div className="md:col-span-7 space-y-3.5">
+        <div className="md:col-span-7 space-y-4">
           {/* Search & Category Filter Box */}
-          <div className="bg-white dark:bg-v-night-surface rounded-squircle p-4 border border-slate-100 dark:border-v-night-border shadow-card space-y-3 transition-colors">
+          <div className="bg-white rounded-squircle-lg p-5 border-2 border-k-border shadow-card-clean space-y-3.5">
             <div className="flex items-center justify-between">
-              <h3 className="text-xs md:text-sm font-bold text-v-slate-dark dark:text-[#FFFBF2]">
-                คำถามที่พบบ่อย (FAQs)
-              </h3>
-              <span className="text-[11px] font-medium text-v-slate-muted dark:text-slate-400">
-                พบ {filteredFaqs.length} หัวข้อ
-              </span>
+              <h3 className="text-sm font-extrabold text-k-ink">คำถามที่พบบ่อย (FAQs)</h3>
+              <span className="text-xs font-bold text-k-muted">พบ {filteredFaqs.length} หัวข้อ</span>
             </div>
 
-            {/* Search Input with Quick Clear */}
             <div className="relative">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search className="w-4 h-4 text-k-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="ค้นหาคำถาม เช่น ความลับ, PDPA, ค่าใช้จ่าย, 1323..."
                 aria-label="ค้นหาคำถามที่พบบ่อย"
-                className="w-full pl-10 pr-9 py-2.5 rounded-xl border border-slate-200 dark:border-v-night-border bg-slate-50/80 dark:bg-v-night-elevated text-xs text-v-slate-dark dark:text-[#FFFBF2] placeholder:text-slate-400 focus:outline-none focus:bg-white dark:focus:bg-v-night-elevated focus:border-v-blue dark:focus:border-sky-400 focus:ring-2 focus:ring-v-sky/50 dark:focus:ring-sky-400/20 transition-all"
+                className="w-full pl-10 pr-9 py-2.5 rounded-2xl border-2 border-transparent bg-k-surface text-xs font-medium text-k-ink placeholder:text-k-muted focus:outline-none focus:bg-white focus:border-k-blue transition-all"
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
                   aria-label="ล้างคำค้นหา"
-                  className="w-6 h-6 rounded-full bg-slate-200/80 dark:bg-v-night-border text-v-slate dark:text-slate-200 hover:bg-slate-300 dark:hover:bg-slate-600 flex items-center justify-center absolute right-2.5 top-1/2 -translate-y-1/2 transition-colors"
+                  className="w-6 h-6 rounded-full bg-gray-200 text-k-ink hover:bg-gray-300 flex items-center justify-center absolute right-2.5 top-1/2 -translate-y-1/2 transition-colors"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
               )}
             </div>
 
-            {/* Category Pills */}
             <div className="flex flex-wrap gap-1.5">
               {categories.map((cat) => {
                 const isActive = activeCategory === cat.id;
@@ -308,18 +316,16 @@ export function FAQScreen() {
                     key={cat.id}
                     type="button"
                     onClick={() => setActiveCategory(cat.id)}
-                    className={`px-3 py-1.5 rounded-full text-[11px] font-bold transition-all border inline-flex items-center gap-1.5 ${
+                    className={`px-3.5 py-1.5 rounded-full text-xs font-extrabold transition-all border inline-flex items-center gap-1.5 ${
                       isActive
-                        ? 'bg-v-blue dark:bg-sky-500 text-white border-v-blue dark:border-sky-500 shadow-xs'
-                        : 'bg-slate-50 dark:bg-v-night-elevated text-v-slate dark:text-slate-300 border-slate-200/80 dark:border-v-night-border hover:bg-slate-100 dark:hover:bg-[#333B63]'
+                        ? 'bg-k-ink text-white border-k-ink shadow-xs'
+                        : 'bg-k-surface text-k-slate border-transparent hover:bg-gray-200/80'
                     }`}
                   >
                     <span>{cat.label}</span>
                     <span
                       className={`text-[10px] px-1.5 py-0.5 rounded-full tabular-nums leading-none ${
-                        isActive
-                          ? 'bg-white/25 text-white'
-                          : 'bg-slate-200/70 dark:bg-v-night-border text-v-slate dark:text-slate-300'
+                        isActive ? 'bg-white/25 text-white' : 'bg-white text-k-ink'
                       }`}
                     >
                       {categoryCounts[cat.id]}
@@ -332,14 +338,12 @@ export function FAQScreen() {
 
           {/* Accordion List */}
           {filteredFaqs.length === 0 ? (
-            <div className="bg-white dark:bg-v-night-surface rounded-squircle p-8 text-center border border-slate-100 dark:border-v-night-border shadow-card space-y-2.5">
-              <div className="w-11 h-11 rounded-2xl bg-slate-100 dark:bg-v-night-elevated text-slate-400 mx-auto flex items-center justify-center">
+            <div className="bg-white rounded-squircle-lg p-8 text-center border-2 border-k-border shadow-card-clean space-y-3">
+              <div className="w-12 h-12 rounded-2xl bg-k-surface text-k-muted mx-auto flex items-center justify-center">
                 <Search className="w-5 h-5" />
               </div>
-              <p className="text-sm font-bold text-v-slate-dark dark:text-[#FFFBF2]">
-                ไม่พบคำถามที่ตรงกับคำค้นหา
-              </p>
-              <p className="text-xs text-v-slate-muted dark:text-slate-400">
+              <p className="text-sm font-extrabold text-k-ink">ไม่พบคำถามที่ตรงกับคำค้นหา</p>
+              <p className="text-xs text-k-muted">
                 ลองใช้คำค้นหาสั้นลง หรือเลือกดูหมวดหมู่ทั้งหมดได้เลยครับ
               </p>
               <button
@@ -348,13 +352,13 @@ export function FAQScreen() {
                   setSearchQuery('');
                   setActiveCategory('all');
                 }}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-v-sky/40 dark:bg-sky-500/20 text-v-blue dark:text-sky-300 text-xs font-bold hover:bg-v-sky/60 dark:hover:bg-sky-500/30 transition-colors"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-k-ink text-white text-xs font-extrabold hover:bg-[#333336] transition-colors"
               >
                 แสดงคำถามทั้งหมด
               </button>
             </div>
           ) : (
-            <div className="space-y-2.5">
+            <div className="space-y-3">
               {filteredFaqs.map((faq) => {
                 const isOpen = openId === faq.id;
                 const TopicIcon = faq.icon;
@@ -362,10 +366,10 @@ export function FAQScreen() {
                 return (
                   <div
                     key={faq.id}
-                    className={`bg-white dark:bg-v-night-surface rounded-2xl border overflow-hidden transition-all duration-200 ${
+                    className={`bg-white rounded-2xl border-2 overflow-hidden transition-all duration-200 ${
                       isOpen
-                        ? 'border-v-blue/35 dark:border-sky-400/40 shadow-cute dark:shadow-cute-night'
-                        : 'border-slate-100 dark:border-v-night-border shadow-card hover:border-slate-200 dark:hover:border-sky-400/25'
+                        ? 'border-k-ink shadow-card-clean'
+                        : 'border-k-border hover:border-k-ink/30'
                     }`}
                   >
                     <button
@@ -373,36 +377,35 @@ export function FAQScreen() {
                       onClick={() => toggleAccordion(faq.id)}
                       aria-expanded={isOpen}
                       aria-controls={panelId}
-                      className="w-full p-4 text-left flex items-center justify-between gap-3 hover:bg-slate-50/70 dark:hover:bg-v-night-elevated/60 transition-colors"
+                      className="w-full p-4 text-left flex items-center justify-between gap-3 hover:bg-k-surface/70 transition-colors"
                     >
                       <div className="flex items-start gap-3 min-w-0">
                         <div
-                          className={`w-9 h-9 rounded-xl ${faq.iconBg} ${faq.iconColor} flex items-center justify-center shrink-0 mt-0.5`}
+                          className={`w-10 h-10 rounded-xl ${faq.iconBg} ${faq.iconColor} flex items-center justify-center shrink-0 mt-0.5`}
                         >
                           <TopicIcon className="w-4 h-4" />
                         </div>
                         <div className="min-w-0">
-                          <span className="text-[10px] font-semibold text-v-slate-muted dark:text-slate-400 block mb-0.5">
+                          <span className="text-[10px] font-extrabold text-k-muted block mb-0.5">
                             {faq.categoryLabel}
                           </span>
-                          <span className="text-xs md:text-sm font-bold text-v-slate-dark dark:text-[#FFFBF2] leading-snug block">
+                          <span className="text-xs sm:text-sm font-extrabold text-k-ink leading-snug block">
                             {faq.q}
                           </span>
                         </div>
                       </div>
 
                       <span
-                        className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 transition-all duration-300 ${
+                        className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-all duration-300 ${
                           isOpen
-                            ? 'bg-v-sky/40 dark:bg-sky-500/20 text-v-blue dark:text-sky-300 rotate-180'
-                            : 'bg-slate-100 dark:bg-v-night-elevated text-v-slate-muted dark:text-slate-400'
+                            ? 'bg-k-ink text-white rotate-180'
+                            : 'bg-k-surface text-k-muted'
                         }`}
                       >
                         <ChevronDown className="w-4 h-4" />
                       </span>
                     </button>
 
-                    {/* Smooth Expand/Collapse Grid Panel */}
                     <div
                       id={panelId}
                       className={`grid transition-all duration-300 ease-out ${
@@ -410,7 +413,7 @@ export function FAQScreen() {
                       }`}
                     >
                       <div className="overflow-hidden">
-                        <div className="px-4 pb-4 pt-3 text-xs md:text-sm text-v-slate dark:text-slate-300 leading-relaxed border-t border-slate-100 dark:border-v-night-border bg-v-cream/70 dark:bg-v-night-elevated/40 pl-4 sm:pl-16">
+                        <div className="px-4 pb-4 pt-3 text-xs sm:text-sm text-k-slate font-medium leading-relaxed border-t border-k-border bg-k-surface/60 pl-4 sm:pl-16">
                           {faq.a}
                         </div>
                       </div>
@@ -423,12 +426,22 @@ export function FAQScreen() {
         </div>
       </div>
 
-      {/* 3. PDPA Compliance Stamp */}
-      <div className="text-center pt-1">
-        <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-slate-100/90 dark:bg-v-night-surface border border-slate-200/60 dark:border-v-night-border text-[10px] md:text-xs text-v-slate dark:text-slate-300 font-medium">
-          <ShieldCheck className="w-3.5 h-3.5 text-v-mint dark:text-emerald-300 shrink-0" />
-          <span>เป็นไปตาม พ.ร.บ. คุ้มครองข้อมูลส่วนบุคคล พ.ศ. 2562 (PDPA) และจรรยาบรรณวิชาชีพ</span>
+      {/* 3. PDPA Compliance Stamp + Polite Staff Admin Entry */}
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2">
+        <div className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-k-surface border border-k-border text-xs text-k-slate font-semibold">
+          <ShieldCheck className="w-4 h-4 text-k-mint-deep shrink-0" />
+          <span>เป็นไปตาม พ.ร.บ. คุ้มครองข้อมูลส่วนบุคคล พ.ศ. 2562 (PDPA)</span>
         </div>
+
+        {onOpenAdmin && (
+          <button
+            type="button"
+            onClick={onOpenAdmin}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white border border-k-border text-xs font-bold text-k-muted hover:text-k-ink hover:border-k-ink/40 transition-colors"
+          >
+            <Lock className="w-3.5 h-3.5" /> เข้าสู่ระบบสำหรับเจ้าหน้าที่ศูนย์ศุภระ
+          </button>
+        )}
       </div>
     </div>
   );

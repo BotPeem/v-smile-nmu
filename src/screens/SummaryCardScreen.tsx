@@ -17,17 +17,20 @@ import {
   HeartHandshake,
   MapPin,
   ClipboardCheck,
+  Wind,
 } from 'lucide-react';
 
 interface SummaryCardScreenProps {
   result: AssessmentResult;
   onProceedToBooking: () => void;
+  onOpenRelief?: () => void;
   onBackToHome: () => void;
 }
 
 export function SummaryCardScreen({
   result,
   onProceedToBooking,
+  onOpenRelief,
   onBackToHome,
 }: SummaryCardScreenProps) {
   const [modalImage, setModalImage] = useState<string | null>(null);
@@ -36,7 +39,7 @@ export function SummaryCardScreen({
   const triggerPngDownload = useCallback(
     (dataUrl: string) => {
       const link = document.createElement('a');
-      link.download = `V-Smile-Summary-${result.cardId.replace('#', '')}.png`;
+      link.download = `NMU-Smile-Summary-${result.cardId.replace('#', '')}.png`;
       link.href = dataUrl;
       link.click();
     },
@@ -57,12 +60,12 @@ export function SummaryCardScreen({
     if (navigator.share) {
       try {
         const blob = await (await fetch(dataUrl)).blob();
-        const file = new File([blob], `V-Smile-${result.cardId.replace('#', '')}.png`, {
+        const file = new File([blob], `NMU-Smile-${result.cardId.replace('#', '')}.png`, {
           type: 'image/png',
         });
         await navigator.share({
-          title: 'การ์ดสรุปสุขภาวะทางใจ V-Smile',
-          text: `ผลการประเมินสุขภาวะทางใจ V-Smile ม.นวมินทราธิราช (${result.cardId})`,
+          title: 'การ์ดสรุปสุขภาวะทางใจ NMU-Smile',
+          text: `ผลการประเมินสุขภาวะทางใจ NMU-Smile ม.นวมินทราธิราช (${result.cardId})`,
           files: [file],
         });
         return;
@@ -104,64 +107,68 @@ export function SummaryCardScreen({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [modalImage]);
 
-  return (
-    <div className="w-full flex flex-col space-y-5 pb-28 lg:pb-12 pt-2 md:pt-5 px-4 md:px-6 lg:px-8 animate-fadeIn">
-      {/* 1. Top Header Bar */}
-      <div className="flex items-center justify-between gap-2">
-        <button
-          type="button"
-          onClick={onBackToHome}
-          aria-label="กลับหน้าหลัก"
-          className="w-10 h-10 rounded-full bg-white dark:bg-v-night-surface border border-slate-200 dark:border-v-night-border flex items-center justify-center text-v-slate dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-v-night-elevated active:scale-95 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-v-blue"
-        >
-          <ArrowLeft className="w-4 h-4" />
-        </button>
+  const bannerBg = result.needsCrisisHotline ? 'bg-k-coral' : 'bg-k-mint';
 
-        <div className="text-center">
-          <h1 className="text-base md:text-xl font-bold text-v-slate-dark dark:text-[#FFFBF2]">
-            การ์ดสรุปผลสุขภาวะทางใจ
-          </h1>
-          <p className="text-[11px] md:text-xs text-v-slate-muted dark:text-slate-400">
-            Pre-Visit Summary Card • พร้อมใช้งานทันที
-          </p>
+  return (
+    <div className="w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pb-28 lg:pb-16 pt-2 space-y-6">
+      {/* 1. Kodomamo Color-Blocked Banner Header */}
+      <div
+        className={`rounded-squircle-lg ${bannerBg} dot-texture-light text-white p-5 sm:p-7 flex items-center justify-between gap-4 shadow-card-clean`}
+      >
+        <div className="flex items-center gap-3.5 min-w-0">
+          <button
+            type="button"
+            onClick={onBackToHome}
+            aria-label="กลับหน้าแรก"
+            className="w-10 h-10 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center transition-colors shrink-0"
+          >
+            <ArrowLeft className="w-5 h-5 text-white" />
+          </button>
+          <div className="min-w-0">
+            <span className="inline-block px-2.5 py-0.5 rounded-md bg-k-ink text-white text-[10px] font-extrabold mb-1 whitespace-nowrap">
+              Summary Card • {result.cardId}
+            </span>
+            <h1 className="text-base sm:text-2xl font-extrabold leading-tight">
+              การ์ดสรุปผลสุขภาวะทางใจ
+            </h1>
+          </div>
         </div>
 
         <button
           type="button"
           onClick={handleShare}
           aria-label="แชร์การ์ดสรุปผล"
-          className="w-10 h-10 rounded-full bg-v-sky/40 dark:bg-sky-500/20 border border-v-sky dark:border-sky-400/35 flex items-center justify-center text-v-blue dark:text-sky-300 hover:bg-v-sky/70 dark:hover:bg-sky-500/30 active:scale-95 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-v-blue"
           title="แชร์การ์ดสรุปผล"
+          className="w-10 h-10 rounded-full bg-white text-k-ink hover:bg-k-surface flex items-center justify-center shrink-0 shadow-sm active:scale-95 transition-all"
         >
           <Share2 className="w-4 h-4" />
         </button>
       </div>
 
       {/* 2. Responsive 2-Column Layout */}
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
-        {/* Left: The Rendered Pre-Visit Summary Card */}
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
+        {/* Left: Rendered Pre-Visit Summary Card */}
         <div className="md:col-span-7">
           <SummaryCard result={result} />
         </div>
 
-        {/* Right: Soft Crisis Support (if needed), Reference ID Copy, Actions & Next-Step Guide */}
+        {/* Right: Crisis Support (if needed), Reference ID Copy, Actions & Next Steps */}
         <div className="md:col-span-5 space-y-4">
-          {/* Soft Crisis Hotline Nudge (shown when needsCrisisHotline is true) */}
           {result.needsCrisisHotline && (
             <section
               aria-label="ช่องทางช่วยเหลือและรับฟังเร่งด่วน"
-              className="rounded-squircle-lg p-4 md:p-5 bg-gradient-to-br from-v-pastel-rose/85 via-[#FFF6F7] to-white dark:from-rose-500/20 dark:via-[#2B223C] dark:to-v-night-surface border-2 border-v-rose/30 dark:border-rose-400/40 shadow-sm space-y-3"
+              className="rounded-squircle-lg p-5 bg-k-coral-soft border-2 border-k-coral/40 shadow-card-clean space-y-3.5"
             >
               <div className="flex items-start gap-3">
-                <div className="w-9 h-9 rounded-xl bg-v-rose dark:bg-rose-500 text-white flex items-center justify-center shrink-0 shadow-sm">
+                <div className="w-10 h-10 rounded-xl bg-k-coral text-white flex items-center justify-center shrink-0 shadow-sm">
                   <HeartHandshake className="w-5 h-5" />
                 </div>
                 <div className="space-y-1">
-                  <h2 className="text-sm font-bold text-rose-800 dark:text-rose-200">
+                  <h2 className="text-sm font-extrabold text-k-coral-deep">
                     มีคนพร้อมรับฟังคุณเสมอนะครับ
                   </h2>
-                  <p className="text-xs text-v-slate dark:text-slate-300 leading-relaxed">
-                    หากตอนนี้รู้สึกหนักใจหรือเหนื่อยล้าเกินรับไหว คุณสามารถโทรพูดคุยกับผู้เชี่ยวชาญที่เป็นความลับได้ทันที
+                  <p className="text-xs text-k-slate leading-relaxed font-medium">
+                    หากตอนนี้รู้สึกหนักใจหรือเหนื่อยล้าเกินรับไหว สามารถโทรพูดคุยกับผู้เชี่ยวชาญที่เป็นความลับได้ทันที
                   </p>
                 </div>
               </div>
@@ -169,14 +176,14 @@ export function SummaryCardScreen({
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 gap-2">
                 <a
                   href="tel:1323"
-                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-full bg-v-rose dark:bg-rose-500 text-white text-xs font-bold shadow-sm hover:bg-rose-600 dark:hover:bg-rose-400 active:scale-95 transition-all"
+                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-full bg-k-coral text-white text-xs font-extrabold shadow-sm hover:bg-k-coral-deep active:scale-95 transition-all"
                 >
                   <PhoneCall className="w-3.5 h-3.5 shrink-0" />
                   <span>สายด่วน 1323 (24 ชม.)</span>
                 </a>
                 <a
                   href="tel:022443000"
-                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-full bg-white dark:bg-v-night-elevated text-rose-800 dark:text-rose-200 border border-rose-200 dark:border-rose-400/35 text-xs font-bold hover:bg-rose-50 dark:hover:bg-rose-500/15 active:scale-95 transition-all"
+                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-full bg-white text-k-coral-deep border-2 border-k-coral/35 text-xs font-extrabold hover:bg-white/80 active:scale-95 transition-all"
                 >
                   <PhoneCall className="w-3.5 h-3.5 shrink-0" />
                   <span>ศูนย์ศุภระ 02-244-3000</span>
@@ -185,15 +192,15 @@ export function SummaryCardScreen({
             </section>
           )}
 
-          {/* Actions & Next-Step Guidance Card */}
-          <div className="space-y-4 bg-white dark:bg-v-night-surface p-5 rounded-squircle-lg border border-slate-100 dark:border-v-night-border shadow-card transition-colors">
+          {/* Actions & Guidance Card */}
+          <div className="space-y-4 bg-white p-5 sm:p-6 rounded-squircle-lg border-2 border-k-border shadow-card-clean">
             {/* Reference ID + 1-Click Copy Strip */}
-            <div className="flex items-center justify-between gap-2 p-3 rounded-2xl bg-slate-50 dark:bg-v-night-elevated border border-slate-200/70 dark:border-v-night-border">
+            <div className="flex items-center justify-between gap-2 p-3.5 rounded-2xl bg-k-surface border border-k-border">
               <div className="min-w-0">
-                <span className="block text-[10px] font-semibold text-v-slate-muted dark:text-slate-400">
+                <span className="block text-[10px] font-bold text-k-muted">
                   รหัสอ้างอิงการ์ดของคุณ
                 </span>
-                <span className="text-sm font-extrabold tabular-nums text-v-slate-dark dark:text-[#FFFBF2]">
+                <span className="text-sm font-extrabold tabular-nums text-k-ink">
                   {result.cardId}
                 </span>
               </div>
@@ -201,10 +208,10 @@ export function SummaryCardScreen({
               <button
                 type="button"
                 onClick={handleCopyCardId}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border transition-all active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-v-blue ${
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-extrabold border transition-all active:scale-95 ${
                   copiedId
-                    ? 'bg-v-pastel-mint dark:bg-emerald-500/20 border-v-mint/40 dark:border-emerald-400/40 text-emerald-800 dark:text-emerald-200'
-                    : 'bg-white dark:bg-v-night-surface border-slate-200 dark:border-v-night-border text-v-blue dark:text-sky-300 hover:bg-v-sky/20 dark:hover:bg-sky-500/15'
+                    ? 'bg-k-mint text-white border-k-mint'
+                    : 'bg-white border-k-border text-k-ink hover:border-k-ink/40'
                 }`}
               >
                 {copiedId ? (
@@ -221,118 +228,131 @@ export function SummaryCardScreen({
 
             {/* Save & Share Actions */}
             <div className="space-y-2.5">
-              <h2 className="text-xs md:text-sm font-bold text-v-slate-dark dark:text-[#FFFBF2]">
-                บันทึกผลและนัดหมาย
+              <h2 className="text-xs sm:text-sm font-extrabold text-k-ink">
+                บันทึกผลและไปต่อที่การนัดหมาย
               </h2>
 
               <div className="grid grid-cols-2 md:grid-cols-1 lg:grid-cols-2 gap-2.5">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="md"
-                  onClick={handleDownload}
-                  className="bg-v-sky/20 dark:bg-sky-500/15 border-v-sky dark:border-sky-400/40 text-v-blue dark:text-sky-300 hover:bg-v-sky/35 dark:hover:bg-sky-500/25"
-                >
+                <Button type="button" variant="outline" size="md" onClick={handleDownload}>
                   <Download className="w-4 h-4 shrink-0" />
                   <span>บันทึก PNG</span>
                 </Button>
 
-                <Button type="button" variant="mint" size="md" onClick={handleShare}>
+                <Button type="button" variant="primary" size="md" onClick={handleShare}>
                   <Share2 className="w-4 h-4 shrink-0" />
                   <span>ส่งเข้า LINE</span>
                 </Button>
               </div>
 
-              {/* Primary CTA: On-Site Booking at Supara Center */}
+              {/* Next-step CTA: Book On-site at Supara Center */}
               <Button
                 type="button"
-                variant="primary"
+                variant="blue"
                 size="lg"
                 fullWidth
                 onClick={onProceedToBooking}
-                className="shadow-md flex items-center justify-center gap-2"
               >
                 <Calendar className="w-5 h-5 shrink-0" />
-                <span>นำการ์ดนี้ไปนัดหมายศูนย์ศุภระ</span>
+                <span>นำการ์ดไปนัดหมายศูนย์ศุภระ</span>
                 <ArrowRight className="w-4 h-4 shrink-0" />
               </Button>
+
+              {onOpenRelief && (
+                <Button
+                  type="button"
+                  variant="subtle"
+                  size="md"
+                  fullWidth
+                  onClick={onOpenRelief}
+                >
+                  <Wind className="w-4 h-4 text-k-mint-deep shrink-0" />
+                  <span>แวะใช้กล่องฝึกหายใจ 4-4-4-4</span>
+                </Button>
+              )}
             </div>
 
             {/* Clear 3-Step Next-Step Guidance */}
-            <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-v-night-elevated border border-slate-100 dark:border-v-night-border space-y-2.5">
-              <h3 className="text-xs font-bold text-v-slate-dark dark:text-[#FFFBF2] flex items-center gap-1.5">
-                <ClipboardCheck className="w-4 h-4 text-v-blue dark:text-sky-300 shrink-0" />
+            <div className="p-4 rounded-2xl bg-k-surface border border-k-border space-y-2.5">
+              <h3 className="text-xs font-extrabold text-k-ink flex items-center gap-1.5">
+                <ClipboardCheck className="w-4 h-4 text-k-blue shrink-0" />
                 <span>ขั้นตอนการใช้งานการ์ดนี้</span>
               </h3>
-              <ol className="space-y-1.5 text-[11px] md:text-xs text-v-slate dark:text-slate-300 leading-relaxed">
+              <ol className="space-y-2 text-xs text-k-slate leading-relaxed">
                 <li className="flex items-start gap-2">
-                  <span className="w-4 h-4 rounded-full bg-v-sky/50 dark:bg-sky-500/25 text-v-blue dark:text-sky-300 text-[10px] font-bold flex items-center justify-center shrink-0 mt-0.5">
+                  <span className="w-5 h-5 rounded-full bg-k-ink text-white text-[10px] font-extrabold flex items-center justify-center shrink-0 mt-0.5">
                     1
                   </span>
                   <span>บันทึกภาพการ์ด PNG ไว้ในเครื่อง หรือคัดลอกรหัส {result.cardId}</span>
                 </li>
                 <li className="flex items-start gap-2">
-                  <span className="w-4 h-4 rounded-full bg-v-sky/50 dark:bg-sky-500/25 text-v-blue dark:text-sky-300 text-[10px] font-bold flex items-center justify-center shrink-0 mt-0.5">
+                  <span className="w-5 h-5 rounded-full bg-k-ink text-white text-[10px] font-extrabold flex items-center justify-center shrink-0 mt-0.5">
                     2
                   </span>
                   <span>เลือกวันและเวลาที่สะดวกเพื่อนัดพบนักจิตวิทยา (On-site)</span>
                 </li>
                 <li className="flex items-start gap-2">
-                  <span className="w-4 h-4 rounded-full bg-v-sky/50 dark:bg-sky-500/25 text-v-blue dark:text-sky-300 text-[10px] font-bold flex items-center justify-center shrink-0 mt-0.5">
+                  <span className="w-5 h-5 rounded-full bg-k-ink text-white text-[10px] font-extrabold flex items-center justify-center shrink-0 mt-0.5">
                     3
                   </span>
                   <span>ยื่นการ์ดนี้ให้เจ้าหน้าที่ เพื่อเริ่มพูดคุยได้ทันทีโดยลดขั้นตอนซักประวัติ</span>
                 </li>
               </ol>
 
-              <div className="pt-2 border-t border-slate-200/70 dark:border-v-night-border flex items-start gap-1.5 text-[11px] text-v-slate-muted dark:text-slate-400">
-                <MapPin className="w-3.5 h-3.5 text-v-rose dark:text-rose-300 shrink-0 mt-0.5" />
-                <span>ศูนย์ศุภระ ชั้น B3 อาคารทีปังกรรัศมีโชติ มหาวิทยาลัยนวมินทราธิราช</span>
+              <div className="pt-2.5 border-t border-k-border flex items-start gap-1.5 text-[11px] text-k-slate font-semibold">
+                <MapPin className="w-3.5 h-3.5 text-k-coral shrink-0 mt-0.5" />
+                <a
+                  href="https://maps.app.goo.gl/X3fiPzpkw4ECQNEUA"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hover:text-k-blue hover:underline transition-colors"
+                >
+                  ศูนย์ศุภระ ชั้น B3 อาคารทีปังกรรัศมีโชติ มหาวิทยาลัยนวมินทราธิราช
+                </a>
               </div>
             </div>
           </div>
         </div>
       </div>
 
-      {/* 3. Smooth Responsive PNG Preview & LINE Fallback Modal */}
+      {/* 3. Responsive PNG Preview & LINE Fallback Modal */}
       {modalImage && (
         <div
-          className="fixed inset-0 z-50 bg-slate-900/65 dark:bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 animate-fadeIn"
+          className="fixed inset-0 z-50 bg-k-ink/60 backdrop-blur-sm flex items-center justify-center p-4 animate-fadeIn"
           role="dialog"
           aria-modal="true"
           aria-labelledby="png-preview-title"
           onClick={() => setModalImage(null)}
         >
           <div
-            className="bg-white dark:bg-v-night-surface rounded-squircle-lg max-w-md w-full max-h-[90vh] overflow-y-auto p-5 space-y-4 shadow-2xl border border-slate-200 dark:border-v-night-border relative"
+            className="bg-white rounded-squircle-lg max-w-md w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 space-y-4 shadow-2xl border-2 border-k-border relative"
             onClick={(e) => e.stopPropagation()}
           >
             <button
               type="button"
               onClick={() => setModalImage(null)}
               aria-label="ปิดหน้าต่างตัวอย่างการ์ด"
-              className="absolute top-3.5 right-3.5 w-8 h-8 rounded-full bg-slate-100 dark:bg-v-night-elevated flex items-center justify-center text-v-slate dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-[#333B63] transition-colors"
+              className="absolute top-3.5 right-3.5 w-9 h-9 rounded-full bg-k-surface flex items-center justify-center text-k-ink hover:bg-gray-200 transition-colors"
             >
               <X className="w-4 h-4" />
             </button>
 
-            <div className="text-center pt-1 pr-6 pl-6">
+            <div className="text-center pt-1 px-6">
               <h3
                 id="png-preview-title"
-                className="text-sm md:text-base font-bold text-v-slate-dark dark:text-[#FFFBF2] flex items-center justify-center gap-1.5"
+                className="text-sm sm:text-base font-extrabold text-k-ink flex items-center justify-center gap-1.5"
               >
-                <Sparkles className="w-4 h-4 text-v-yellow dark:text-amber-300 shrink-0" />
+                <Sparkles className="w-4 h-4 text-k-mint shrink-0" />
                 <span>การ์ดสรุปผลของคุณพร้อมแล้ว</span>
               </h3>
-              <p className="text-xs text-v-blue dark:text-sky-300 font-semibold mt-1">
-                บนมือถือหรือ LINE สามารถแตะค้างที่รูปภาพเพื่อ &quot;บันทึกรูป&quot; หรือ &quot;แชร์&quot; ได้ทันที
+              <p className="text-xs text-k-blue-deep font-bold mt-1">
+                บนมือถือหรือ LINE แตะค้างที่รูปภาพเพื่อ &quot;บันทึกรูป&quot; หรือ &quot;แชร์&quot; ได้ทันที
               </p>
             </div>
 
-            <div className="rounded-2xl overflow-hidden border border-slate-200 dark:border-v-night-border shadow-inner bg-v-cream">
+            <div className="rounded-2xl overflow-hidden border-2 border-k-border bg-k-surface">
               <img
                 src={modalImage}
-                alt={`การ์ดสรุปผลสุขภาวะทางใจ V-Smile ${result.cardId}`}
+                alt={`การ์ดสรุปผลสุขภาวะทางใจ NMU-Smile ${result.cardId}`}
                 className="w-full h-auto object-contain select-auto block"
               />
             </div>
