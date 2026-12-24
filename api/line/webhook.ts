@@ -52,11 +52,11 @@ interface ChatHistoryTurn {
   parts: Array<{ text: string }>;
 }
 
-const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash-lite';
+const DEFAULT_GEMINI_MODEL = 'gemini-3.8-flash';
 const FALLBACK_GEMINI_MODELS = [
-  'gemini-2.5-flash',
+  'gemini-3.5-flash-lite',
+  'gemini-3.8-flash-lite',
   'gemini-flash-latest',
-  'gemini-2.0-flash',
 ];
 
 /**
@@ -208,7 +208,7 @@ async function generateFukuAiReply(
 
   const finalMessage =
     lastError instanceof Error
-      ? lastError.message
+      ? `${lastError.message} | attempts: ${attempts.join(' || ')}`
       : `All models failed (${attempts.join(' | ')})`;
   throw new Error(finalMessage);
 }
