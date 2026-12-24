@@ -53,7 +53,19 @@ interface ChatHistoryTurn {
 }
 
 const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash-lite';
-const FALLBACK_GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+const FALLBACK_GEMINI_MODELS = [
+  'gemini-2.5-flash',
+  'gemini-flash-latest',
+  'gemini-2.0-flash',
+];
+
+/**
+ * Strips accidental whitespace or surrounding quotes copied from .env files.
+ */
+function readCleanGeminiApiKey(): string {
+  const raw = process.env.GEMINI_API_KEY || '';
+  return raw.trim().replace(/^["']|["']$/g, '').trim();
+}
 
 /**
  * Prevents Gemini AI from replying to LINE Postback `displayText` echo messages
@@ -90,7 +102,7 @@ async function fetchChatHistory(
 
     if (error || !Array.isArray(data) || data.length === 0) return [];
 
-    return data
+    const rawTurns: ChatHistoryTurn[] = data
       .reverse()
       .filter(
         (row) =>
@@ -102,6 +114,23 @@ async function fetchChatHistory(
         role: row.role as 'user' | 'model',
         parts: [{ text: String(row.content).slice(0, 1200) }],
       }));
+
+    // Sanitize so Gemini strictly receives alternating turns starting with 'user' and ending with 'model'
+    const sanitized: ChatHistoryTurn[] = [];
+    for (const turn of rawTurns) {
+      if (sanitized.length === 0 && turn.role !== 'user') continue;
+      const last = sanitized[sanitized.length - 1];
+      if (last && last.role === turn.role) {
+        // Merge consecutive same-role turns cleanly
+        last.parts[0].text = `${last.parts[0].text}\n${turn.parts[0].text}`.slice(0, 1500);
+      } else {
+        sanitized.push(turn);
+      }
+    }
+    if (sanitized.length > 0 && sanitized[sanitized.length - 1].role === 'user') {
+      sanitized.pop();
+    }
+    return sanitized;
   } catch {
     return [];
   }
@@ -126,7 +155,7 @@ async function generateFukuAiReply(
   apiKey: string,
   userText: string,
   history: ChatHistoryTurn[]
-): Promise<{ text: string; modelUsed: string }> {
+): Promise<{ text: string; modelUsed: string; attempts: string[] }> {
   const ai = new GoogleGenAI({ apiKey });
   const configuredModel = process.env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL;
   const candidateModels = Array.from(
@@ -140,6 +169,7 @@ async function generateFukuAiReply(
 
   const systemInstruction = buildFukuSystemInstruction();
   let lastError: unknown = null;
+  const attempts: string[] = [];
 
   for (const modelName of candidateModels) {
     try {
@@ -149,32 +179,38 @@ async function generateFukuAiReply(
         config: {
           systemInstruction,
           temperature: 0.7,
-          maxOutputTokens: 320,
+          maxOutputTokens: 512,
         },
       });
       const replyText = (response.text || '').trim();
       if (replyText) {
-        return { text: replyText, modelUsed: modelName };
+        return { text: replyText, modelUsed: modelName, attempts };
       }
+      attempts.push(`${modelName}: empty_response`);
     } catch (err) {
       lastError = err;
       const errMsg = err instanceof Error ? err.message : String(err);
-      const isModelNotFound =
-        errMsg.includes('404') ||
-        errMsg.includes('NOT_FOUND') ||
-        errMsg.toLowerCase().includes('not found') ||
-        errMsg.toLowerCase().includes('is not supported');
-      console.warn(
-        `[line/webhook] Gemini model "${modelName}" failed (${isModelNotFound ? 'not found, trying fallback' : 'error'}):`,
-        errMsg
-      );
-      if (!isModelNotFound) {
+      const shortErr = errMsg.slice(0, 220);
+      attempts.push(`${modelName}: ${shortErr}`);
+      console.warn(`[line/webhook] Gemini model "${modelName}" failed:`, shortErr);
+
+      const lower = errMsg.toLowerCase();
+      const isAuthError =
+        lower.includes('api_key_invalid') ||
+        lower.includes('api key not valid') ||
+        lower.includes('permission_denied') ||
+        lower.includes('unauthenticated');
+      if (isAuthError) {
         break;
       }
     }
   }
 
-  throw lastError || new Error('Empty response from Gemini');
+  const finalMessage =
+    lastError instanceof Error
+      ? lastError.message
+      : `All models failed (${attempts.join(' | ')})`;
+  throw new Error(finalMessage);
 }
 
 /**
@@ -261,7 +297,34 @@ async function sendReplyWithFallback(
  * GET /api/line/webhook — Health & safe env-readiness check (no secrets exposed).
  */
 export async function GET(request: Request): Promise<Response> {
+  const url = new URL(request.url);
   const serviceKey = getSupabaseServiceKey();
+  const geminiKey = readCleanGeminiApiKey();
+
+  // Safe live diagnostic probe (?diag=gemini) — exposes zero secrets
+  if (url.searchParams.get('diag') === 'gemini') {
+    if (!geminiKey) {
+      return Response.json({
+        ok: false,
+        error: 'GEMINI_API_KEY is empty or missing',
+      });
+    }
+    try {
+      const testRes = await generateFukuAiReply(geminiKey, 'สวัสดีครับน้องฟุกุ', []);
+      return Response.json({
+        ok: true,
+        modelUsed: testRes.modelUsed,
+        replyPreview: testRes.text.slice(0, 180),
+        attempts: testRes.attempts,
+      });
+    } catch (err) {
+      return Response.json({
+        ok: false,
+        error: err instanceof Error ? err.message.slice(0, 400) : String(err),
+      });
+    }
+  }
+
   return Response.json({
     ok: true,
     service: 'nmu-smile-line-webhook',
@@ -271,7 +334,7 @@ export async function GET(request: Request): Promise<Response> {
       usesPublishableKeyByMistake: Boolean(serviceKey && serviceKey.startsWith('sb_publishable_')),
       hasLineAccessToken: Boolean(getLineChannelAccessToken()),
       hasLineChannelSecret: Boolean(getLineChannelSecret()),
-      hasGeminiApiKey: Boolean(process.env.GEMINI_API_KEY?.trim()),
+      hasGeminiApiKey: Boolean(geminiKey),
       geminiModel: process.env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL,
       publicAppUrl: resolvePublicBaseUrl(request),
       liffBaseUrl: resolveLiffBaseUrl(request),
@@ -390,7 +453,7 @@ export async function POST(request: Request): Promise<Response> {
         }
 
         // Layer 2: Google Gemini AI Empathetic Listener + NMU-Smile RAG + Memory
-        const geminiApiKey = process.env.GEMINI_API_KEY?.trim();
+        const geminiApiKey = readCleanGeminiApiKey();
         if (!geminiApiKey) {
           console.warn('[line/webhook] GEMINI_API_KEY not configured — sending gentle fallback');
           await replyLineMessages(replyToken, [
