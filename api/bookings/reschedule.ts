@@ -15,6 +15,14 @@ interface RescheduleBody {
   lineUserId?: string | null;
 }
 
+function isServiceDayMonToWed(isoDate?: string | null): boolean {
+  if (!isoDate) return true;
+  const parts = isoDate.split('-').map(Number);
+  if (parts.length !== 3 || !parts[0] || !parts[1] || !parts[2]) return true;
+  const dayOfWeek = new Date(parts[0], parts[1] - 1, parts[2]).getDay();
+  return dayOfWeek === 1 || dayOfWeek === 2 || dayOfWeek === 3;
+}
+
 /**
  * GET /api/bookings/reschedule?id=<uuid>
  * Returns safe non-clinical summary fields so the LIFF reschedule screen can display the current booking.
@@ -68,6 +76,17 @@ export async function POST(request: Request): Promise<Response> {
       );
     }
 
+    if (!isServiceDayMonToWed(appointmentDateIso)) {
+      return Response.json(
+        {
+          ok: false,
+          error:
+            'ศูนย์ศุภรเปิดให้บริการเฉพาะวันจันทร์ / อังคาร / พุธ เท่านั้นครับ กรุณาเลือกวันทำการใหม่',
+        },
+        { status: 400 }
+      );
+    }
+
     const supabase = getSupabaseAdmin();
     const { data: existing, error: fetchErr } = await supabase
       .from('appointments')
@@ -106,19 +125,36 @@ export async function POST(request: Request): Promise<Response> {
 
     const targetLineUserId = body.lineUserId?.trim() || existing.line_user_id || null;
 
-    const { data: updated, error: updateErr } = await supabase
+    const basePatch = {
+      appointment_date: appointmentDate,
+      appointment_date_iso: appointmentDateIso,
+      time_slot: timeSlot,
+      is_reminded: false,
+      status: 'pending',
+      ...(targetLineUserId ? { line_user_id: targetLineUserId } : {}),
+    };
+
+    let { data: updated, error: updateErr } = await supabase
       .from('appointments')
       .update({
-        appointment_date: appointmentDate,
-        appointment_date_iso: appointmentDateIso,
-        time_slot: timeSlot,
-        is_reminded: false,
-        status: 'pending',
-        ...(targetLineUserId ? { line_user_id: targetLineUserId } : {}),
+        ...basePatch,
+        confirmed_via: null,
+        confirmed_at: null,
       })
       .eq('id', bookingId)
       .select()
       .single();
+
+    if (updateErr && updateErr.message.toLowerCase().includes('column')) {
+      const retry = await supabase
+        .from('appointments')
+        .update(basePatch)
+        .eq('id', bookingId)
+        .select()
+        .single();
+      updated = retry.data;
+      updateErr = retry.error;
+    }
 
     if (updateErr || !updated) {
       console.error('[bookings/reschedule POST] Update error:', updateErr);

@@ -39,7 +39,7 @@ export function JudgeDemoBar({ onLoadPreset, isMobileFrame, onToggleFrame }: Jud
         timestamp: dateFormatted,
         isFullCheckup: true,
         overallTriage: 'moderate',
-        affirmation: 'ใจของคุณกำลังส่งสัญญาณเตือนว่าเริ่มเหนื่อยแล้ว การได้พูดคุยกับผู้เชี่ยวชาญศูนย์ศุภระจะช่วยให้เบาใจขึ้นมากครับ 🤝',
+        affirmation: 'ใจของคุณกำลังส่งสัญญาณเตือนว่าเริ่มเหนื่อยแล้ว การได้พูดคุยกับผู้เชี่ยวชาญศูนย์ศุภรจะช่วยให้เบาใจขึ้นมากครับ 🤝',
         needsCrisisHotline: false,
         dimensions: [
           { key: 'st5', name: 'ความเครียด (ST-5)', rawScore: 7, maxScore: 15, percentage: 46, statusText: 'เครียดปานกลาง', severity: 'mild', badgeColor: '#F59E0B' },
@@ -55,7 +55,7 @@ export function JudgeDemoBar({ onLoadPreset, isMobileFrame, onToggleFrame }: Jud
         timestamp: dateFormatted,
         isFullCheckup: true,
         overallTriage: 'severe',
-        affirmation: 'ตอนนี้คุณอาจจะรู้สึกหนักหนาเกินรับไหวคนเดียว ไม่ต้องทนแบกไว้นะครับ ศูนย์ศุภระและสายด่วน 1323 พร้อมรับฟังคุณเสมอ 🌸',
+        affirmation: 'ตอนนี้คุณอาจจะรู้สึกหนักหนาเกินรับไหวคนเดียว ไม่ต้องทนแบกไว้นะครับ ศูนย์ศุภรและสายด่วน 1323 พร้อมรับฟังคุณเสมอ 🌸',
         needsCrisisHotline: true,
         dimensions: [
           { key: 'st5', name: 'ความเครียด (ST-5)', rawScore: 12, maxScore: 15, percentage: 80, statusText: 'เครียดระดับวิกฤต', severity: 'severe', badgeColor: '#F43F5E' },

@@ -1,7 +1,9 @@
 import type { LineMessagePayload } from './lineClient.js';
 
-export const CLINIC_LOCATION_SHORT = 'ศูนย์ศุภระ ชั้น B3 อาคารทีปังกรรัศมีโชติ';
+export const CLINIC_LOCATION_SHORT = 'ศูนย์ศุภร ชั้น B3 อาคารทีปังกรรัศมีโชติ';
 export const CLINIC_MAPS_URL = 'https://maps.app.goo.gl/X3fiPzpkw4ECQNEUA';
+export const CLINIC_HOTLINE_DISPLAY = '063-946-7477 / 063-946-7988';
+export const CLINIC_SERVICE_HOURS = 'จันทร์ / อังคาร / พุธ เวลา 09.00 - 12.00 น. และ 13.00 - 15.00 น.';
 
 export interface FlexBookingSummary {
   id: string;
@@ -214,7 +216,7 @@ export function buildBookingConfirmFlex(
             height: 'sm',
             action: {
               type: 'uri',
-              label: 'ดูแผนที่ศูนย์ศุภระ (ชั้น B3)',
+              label: 'ดูแผนที่ศูนย์ศุภร (ชั้น B3)',
               uri: CLINIC_MAPS_URL,
             },
           },
@@ -445,7 +447,7 @@ export function buildPostVisitEvaluationFlex(
     },
     {
       type: 'text',
-      text: 'น้องฟุกุเป็นกำลังใจให้เสมอนะครับ ดูแลพักผ่อนให้เต็มที่และค่อยๆ ก้าวไปทีละนิดนะครับ',
+      text: 'น้องฟุกุเป็นกำลังใจให้เสมอนะครับ ดูแลพักผ่อนให้เต็มที่และค่อย ๆ ก้าวไปทีละนิดนะครับ',
       size: 'xs',
       color: '#5A6170',
       wrap: true,
@@ -602,8 +604,473 @@ export function buildPostVisitEvaluationFlex(
   };
 }
 
+const RATING_LEVEL_LABELS: Record<number, { label: string; color: string }> = {
+  1: { label: 'ควรปรับปรุงอย่างยิ่ง', color: '#D94662' },
+  2: { label: 'ควรปรับปรุง', color: '#E07A22' },
+  3: { label: 'พอใช้ / ปานกลาง', color: '#B4730A' },
+  4: { label: 'ประทับใจ / ดีมาก', color: '#118C62' },
+  5: { label: 'ยอดเยี่ยม / อบอุ่นใจมากที่สุด', color: '#118C62' },
+};
+
 /**
- * Compact NMU-Smile Reply Card for Webhook postback responses (Confirm / Cancel / Rate / Already Processed).
+ * =========================================================================
+ * REPLY CARD A: Illustrated 08:30 Confirmation Reply (Nong Fuku Watercolor Banner)
+ * Sent via free LINE Reply API immediately after user taps "ยืนยันนัดหมาย"
+ * =========================================================================
+ */
+export function buildConfirmedReplyFlex(
+  booking: FlexBookingSummary,
+  assetBaseUrl: string,
+  alreadyConfirmed = false
+): LineMessagePayload {
+  return {
+    type: 'flex',
+    altText: `NMU-Smile: ยืนยันนัดหมายเรียบร้อยครับ แล้วพบกันเวลา ${booking.timeSlot} น.`,
+    contents: {
+      type: 'bubble',
+      size: 'mega',
+      hero: {
+        type: 'image',
+        url: `${assetBaseUrl}/images/line/card-reply-confirmed.jpg`,
+        size: 'full',
+        aspectRatio: '16:9',
+        aspectMode: 'cover',
+        backgroundColor: '#FAF3E3',
+      },
+      body: {
+        type: 'box',
+        layout: 'vertical',
+        backgroundColor: '#FFFFFF',
+        paddingAll: '18px',
+        spacing: 'md',
+        contents: [
+          {
+            type: 'box',
+            layout: 'horizontal',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            contents: [
+              {
+                type: 'box',
+                layout: 'vertical',
+                backgroundColor: '#E6FAF3',
+                cornerRadius: '20px',
+                paddingStart: '12px',
+                paddingEnd: '12px',
+                paddingTop: '4px',
+                paddingBottom: '4px',
+                flex: 0,
+                contents: [
+                  {
+                    type: 'text',
+                    text: alreadyConfirmed ? 'ยืนยันนัดไว้แล้ว' : 'ยืนยันนัดหมายแล้ว',
+                    size: 'xxs',
+                    weight: 'bold',
+                    color: '#118C62',
+                  },
+                ],
+              },
+              {
+                type: 'text',
+                text: 'NMU-Smile',
+                size: 'xs',
+                weight: 'bold',
+                color: '#1EC98F',
+                align: 'end',
+              },
+            ],
+          },
+          {
+            type: 'text',
+            text: alreadyConfirmed
+              ? 'นัดหมายนี้ได้รับการยืนยันไว้เรียบร้อยแล้วครับ'
+              : 'ยืนยันนัดหมายเรียบร้อยครับ!',
+            weight: 'bold',
+            size: 'md',
+            color: '#1E1E22',
+            wrap: true,
+          },
+          {
+            type: 'text',
+            text: `แล้วพบกันนะครับคุณ${booking.nickname} น้องฟุกุและทีมนักจิตวิทยาศูนย์ศุภรอัปเดตสถานะในระบบและเตรียมพร้อมต้อนรับคุณเรียบร้อยแล้วครับ`,
+            size: 'xs',
+            color: '#5A6170',
+            wrap: true,
+          },
+          {
+            type: 'box',
+            layout: 'vertical',
+            backgroundColor: '#FAF3E3',
+            cornerRadius: '16px',
+            paddingAll: '14px',
+            spacing: 'sm',
+            borderWidth: '1px',
+            borderColor: '#EDE3CC',
+            contents: [
+              buildInfoRow('รหัสอ้างอิง', booking.refCode, '#118C62'),
+              buildInfoRow('วันที่นัดหมาย', booking.appointmentDate),
+              buildInfoRow('ช่วงเวลา', `${booking.timeSlot} น.`, '#118C62'),
+              buildInfoRow('สถานที่', booking.location || CLINIC_LOCATION_SHORT, '#2B5CE6'),
+              buildInfoRow('โทรศูนย์ศุภร', CLINIC_HOTLINE_DISPLAY, '#4A5568'),
+            ],
+          },
+          {
+            type: 'text',
+            text: 'หากเดินทางมาไม่ทันหรือต้องการสอบถามเพิ่มเติม สามารถโทรติดต่อศูนย์ศุภรได้ทันทีเลยนะครับ',
+            size: 'xxs',
+            color: '#828996',
+            wrap: true,
+          },
+        ],
+      },
+      footer: {
+        type: 'box',
+        layout: 'vertical',
+        backgroundColor: '#FFFFFF',
+        paddingStart: '18px',
+        paddingEnd: '18px',
+        paddingBottom: '18px',
+        paddingTop: '4px',
+        spacing: 'sm',
+        contents: [
+          {
+            type: 'button',
+            style: 'primary',
+            color: '#1EC98F',
+            height: 'sm',
+            action: {
+              type: 'uri',
+              label: 'ดูแผนที่ศูนย์ศุภร (ชั้น B3)',
+              uri: CLINIC_MAPS_URL,
+            },
+          },
+        ],
+      },
+    },
+  };
+}
+
+/**
+ * =========================================================================
+ * REPLY CARD B: Illustrated 08:30 Cancellation Reply (Nong Fuku Herbal Tea Cloud)
+ * Sent via free LINE Reply API immediately after user taps "ยกเลิกนัด"
+ * =========================================================================
+ */
+export function buildCancelledReplyFlex(
+  booking: FlexBookingSummary,
+  assetBaseUrl: string,
+  liffBaseUrl: string
+): LineMessagePayload {
+  return {
+    type: 'flex',
+    altText: `NMU-Smile: ยกเลิกนัดหมายรหัส ${booking.refCode} เรียบร้อยแล้วครับ`,
+    contents: {
+      type: 'bubble',
+      size: 'mega',
+      hero: {
+        type: 'image',
+        url: `${assetBaseUrl}/images/line/card-reply-cancelled.jpg`,
+        size: 'full',
+        aspectRatio: '16:9',
+        aspectMode: 'cover',
+        backgroundColor: '#FFF3F0',
+      },
+      body: {
+        type: 'box',
+        layout: 'vertical',
+        backgroundColor: '#FFFFFF',
+        paddingAll: '18px',
+        spacing: 'md',
+        contents: [
+          {
+            type: 'box',
+            layout: 'horizontal',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            contents: [
+              {
+                type: 'box',
+                layout: 'vertical',
+                backgroundColor: '#FFE8EE',
+                cornerRadius: '20px',
+                paddingStart: '12px',
+                paddingEnd: '12px',
+                paddingTop: '4px',
+                paddingBottom: '4px',
+                flex: 0,
+                contents: [
+                  {
+                    type: 'text',
+                    text: 'ยกเลิกนัดหมายแล้ว',
+                    size: 'xxs',
+                    weight: 'bold',
+                    color: '#D94662',
+                  },
+                ],
+              },
+              {
+                type: 'text',
+                text: 'NMU-Smile',
+                size: 'xs',
+                weight: 'bold',
+                color: '#1EC98F',
+                align: 'end',
+              },
+            ],
+          },
+          {
+            type: 'text',
+            text: 'ยกเลิกนัดหมายเรียบร้อยแล้วครับ',
+            weight: 'bold',
+            size: 'md',
+            color: '#1E1E22',
+            wrap: true,
+          },
+          {
+            type: 'text',
+            text: `น้องฟุกุคืนคิวช่วงเวลา ${booking.timeSlot} น. ให้เรียบร้อยแล้วนะครับ ไม่ต้องกังวลเลย หากวันไหนพร้อมสามารถกดจองนัดหมายใหม่ หรือแวะพักใจกับน้องฟุกุได้เสมอครับ`,
+            size: 'xs',
+            color: '#5A6170',
+            wrap: true,
+          },
+          {
+            type: 'box',
+            layout: 'vertical',
+            backgroundColor: '#FAF3E3',
+            cornerRadius: '16px',
+            paddingAll: '14px',
+            spacing: 'sm',
+            borderWidth: '1px',
+            borderColor: '#EDE3CC',
+            contents: [
+              buildInfoRow('รหัสอ้างอิง', booking.refCode, '#D94662'),
+              buildInfoRow('วันที่เดิม', booking.appointmentDate),
+              buildInfoRow('ช่วงเวลาเดิม', `${booking.timeSlot} น.`),
+              buildInfoRow('เวลาทำการ', 'จ. / อ. / พ. (09.00–12.00, 13.00–15.00)', '#4A5568'),
+            ],
+          },
+        ],
+      },
+      footer: {
+        type: 'box',
+        layout: 'vertical',
+        backgroundColor: '#FFFFFF',
+        paddingStart: '18px',
+        paddingEnd: '18px',
+        paddingBottom: '18px',
+        paddingTop: '4px',
+        spacing: 'sm',
+        contents: [
+          {
+            type: 'button',
+            style: 'primary',
+            color: '#1EC98F',
+            height: 'sm',
+            action: {
+              type: 'uri',
+              label: 'จองนัดหมายใหม่เมื่อพร้อม',
+              uri: `${liffBaseUrl}?tab=booking`,
+            },
+          },
+          {
+            type: 'button',
+            style: 'secondary',
+            color: '#FAF3E3',
+            height: 'sm',
+            action: {
+              type: 'uri',
+              label: 'แวะมุมพักใจ / ฝึกหายใจกับน้องฟุกุ',
+              uri: `${liffBaseUrl}?tab=relief`,
+            },
+          },
+        ],
+      },
+    },
+  };
+}
+
+/**
+ * =========================================================================
+ * REPLY CARD C: Illustrated Post-Visit Review Thank-You Card
+ * Shows Nong Fuku hugging golden stars + matched 1..5 rating expression badge
+ * =========================================================================
+ */
+export function buildRatedReplyFlex(
+  score: number,
+  booking: FlexBookingSummary,
+  assetBaseUrl: string,
+  liffBaseUrl: string,
+  alreadyRated = false
+): LineMessagePayload {
+  const safeScore = Math.max(1, Math.min(5, Math.round(score)));
+  const ratingMeta = RATING_LEVEL_LABELS[safeScore] || RATING_LEVEL_LABELS[5];
+  const praiseText =
+    safeScore >= 4
+      ? `ขอบคุณสำหรับคะแนน ${safeScore}/5 นะครับคุณ${booking.nickname}! น้องฟุกุและพี่ ๆ ศูนย์ศุภรดีใจมากเลยที่วันนี้ช่วยให้คุณสบายใจขึ้นได้บ้าง ขอให้มีวันที่อ่อนโยนนะครับ`
+      : `ขอบคุณสำหรับคะแนน ${safeScore}/5 นะครับคุณ${booking.nickname} น้องฟุกุและทีมศูนย์ศุภรรับทราบทุกความรู้สึกและจะนำไปดูแลพัฒนาบริการให้ดียิ่งขึ้นเสมอนะครับ`;
+
+  return {
+    type: 'flex',
+    altText: `NMU-Smile: ขอบคุณสำหรับผลประเมิน ${safeScore}/5 นะครับ`,
+    contents: {
+      type: 'bubble',
+      size: 'mega',
+      hero: {
+        type: 'image',
+        url: `${assetBaseUrl}/images/line/card-reply-rated.jpg`,
+        size: 'full',
+        aspectRatio: '16:9',
+        aspectMode: 'cover',
+        backgroundColor: '#FFF8E6',
+      },
+      body: {
+        type: 'box',
+        layout: 'vertical',
+        backgroundColor: '#FFFFFF',
+        paddingAll: '18px',
+        spacing: 'md',
+        contents: [
+          {
+            type: 'box',
+            layout: 'horizontal',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            contents: [
+              {
+                type: 'box',
+                layout: 'vertical',
+                backgroundColor: '#FFF4D2',
+                cornerRadius: '20px',
+                paddingStart: '12px',
+                paddingEnd: '12px',
+                paddingTop: '4px',
+                paddingBottom: '4px',
+                flex: 0,
+                contents: [
+                  {
+                    type: 'text',
+                    text: alreadyRated ? 'บันทึกคะแนนไว้แล้ว' : `ประเมิน ${safeScore} / 5 ดาว`,
+                    size: 'xxs',
+                    weight: 'bold',
+                    color: '#B4730A',
+                  },
+                ],
+              },
+              {
+                type: 'text',
+                text: 'NMU-Smile',
+                size: 'xs',
+                weight: 'bold',
+                color: '#1EC98F',
+                align: 'end',
+              },
+            ],
+          },
+          {
+            type: 'text',
+            text: alreadyRated
+              ? 'ระบบบันทึกคะแนนของคุณไว้เรียบร้อยแล้วครับ'
+              : 'ขอบคุณสำหรับผลประเมินนะครับ!',
+            weight: 'bold',
+            size: 'md',
+            color: '#1E1E22',
+            wrap: true,
+          },
+          {
+            type: 'box',
+            layout: 'horizontal',
+            backgroundColor: '#FAF3E3',
+            cornerRadius: '16px',
+            paddingAll: '12px',
+            spacing: 'md',
+            alignItems: 'center',
+            borderWidth: '1px',
+            borderColor: '#EDE3CC',
+            contents: [
+              {
+                type: 'image',
+                url: `${assetBaseUrl}/images/rating/fuku-rate-${safeScore}.jpg`,
+                size: 'xs',
+                aspectRatio: '1:1',
+                aspectMode: 'cover',
+                flex: 0,
+              },
+              {
+                type: 'box',
+                layout: 'vertical',
+                spacing: 'xs',
+                flex: 1,
+                contents: [
+                  {
+                    type: 'text',
+                    text: `คะแนนความพึงพอใจ: ${safeScore} / 5`,
+                    size: 'xs',
+                    weight: 'bold',
+                    color: '#1E1E22',
+                  },
+                  {
+                    type: 'text',
+                    text: ratingMeta.label,
+                    size: 'xs',
+                    weight: 'bold',
+                    color: ratingMeta.color,
+                    wrap: true,
+                  },
+                  {
+                    type: 'text',
+                    text: `รหัสอ้างอิง ${booking.refCode}`,
+                    size: 'xxs',
+                    color: '#828996',
+                  },
+                ],
+              },
+            ],
+          },
+          {
+            type: 'text',
+            text: praiseText,
+            size: 'xs',
+            color: '#5A6170',
+            wrap: true,
+          },
+          {
+            type: 'text',
+            text: `ศูนย์ศุภรเปิดให้บริการ${CLINIC_SERVICE_HOURS} • โทร. ${CLINIC_HOTLINE_DISPLAY}`,
+            size: 'xxs',
+            color: '#828996',
+            wrap: true,
+          },
+        ],
+      },
+      footer: {
+        type: 'box',
+        layout: 'vertical',
+        backgroundColor: '#FFFFFF',
+        paddingStart: '18px',
+        paddingEnd: '18px',
+        paddingBottom: '18px',
+        paddingTop: '4px',
+        spacing: 'sm',
+        contents: [
+          {
+            type: 'button',
+            style: 'secondary',
+            color: '#FAF3E3',
+            height: 'sm',
+            action: {
+              type: 'uri',
+              label: 'แวะมุมพักใจ / เปิด NMU-Smile',
+              uri: `${liffBaseUrl}?tab=relief`,
+            },
+          },
+        ],
+      },
+    },
+  };
+}
+
+/**
+ * Compact NMU-Smile Reply Card for Webhook postback responses (Welcome / Fallback / Already Processed).
  */
 export function buildCompactStatusFlex(options: {
   badge: string;
@@ -612,9 +1079,21 @@ export function buildCompactStatusFlex(options: {
   title: string;
   body: string;
   altText: string;
+  heroImageUrl?: string;
   ctaLabel?: string;
   ctaUri?: string;
 }): LineMessagePayload {
+  const hero = options.heroImageUrl
+    ? {
+        type: 'image',
+        url: options.heroImageUrl,
+        size: 'full',
+        aspectRatio: '16:9',
+        aspectMode: 'cover',
+        backgroundColor: '#FAF3E3',
+      }
+    : undefined;
+
   const footer =
     options.ctaLabel && options.ctaUri
       ? {
@@ -646,7 +1125,8 @@ export function buildCompactStatusFlex(options: {
     altText: options.altText,
     contents: {
       type: 'bubble',
-      size: 'kilo',
+      size: options.heroImageUrl ? 'mega' : 'kilo',
+      ...(hero ? { hero } : {}),
       body: {
         type: 'box',
         layout: 'vertical',

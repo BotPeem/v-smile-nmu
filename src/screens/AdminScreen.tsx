@@ -1,8 +1,23 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { Mascot } from '../components/Mascot';
 import { Button } from '../components/Button';
 import { LineFlexPreview } from '../components/LineFlexPreview';
+import { AdminAnalytics } from '../components/AdminAnalytics';
+import {
+  AffiliationCategory,
+  AffiliationOptionRecord,
+  ALL_SERVICE_SLOTS,
+  CLINIC_LOCATION,
+  CLINIC_MAPS_URL,
+  CLINIC_SERVICE_DAYS_LABEL,
+  CLINIC_SERVICE_HOURS_LABEL,
+  DAILY_SLOT_CAPACITY,
+  DEFAULT_AFFILIATION_OPTIONS,
+  isServiceDayDate,
+  isServiceDayIso,
+  UserRoleType,
+} from '../data/affiliations';
 import {
   ShieldCheck,
   Lock,
@@ -35,6 +50,12 @@ import {
   CalendarPlus,
   Sparkles,
   Star,
+  BarChart3,
+  SlidersHorizontal,
+  Plus,
+  GraduationCap,
+  Briefcase,
+  Radio,
 } from 'lucide-react';
 
 interface AdminScreenProps {
@@ -42,6 +63,7 @@ interface AdminScreenProps {
 }
 
 type AppointmentStatus = 'pending' | 'confirmed' | 'completed' | 'cancelled' | 'rescheduled';
+type AdminWorkspaceTab = 'queue' | 'analytics' | 'affiliations';
 
 interface AppointmentRecord {
   id: string;
@@ -52,6 +74,7 @@ interface AppointmentRecord {
   time_slot: string;
   nickname: string;
   contact: string;
+  user_role?: UserRoleType | null;
   affiliation?: string;
   year_level?: string;
   preferred_language?: string;
@@ -60,6 +83,10 @@ interface AppointmentRecord {
   line_user_id?: string | null;
   is_reminded?: boolean;
   is_evaluated?: boolean;
+  confirmed_via?: 'line' | 'admin' | null;
+  confirmed_at?: string | null;
+  cancelled_via?: 'line' | 'admin' | null;
+  cancelled_at?: string | null;
   next_booking_id?: string | null;
   status: AppointmentStatus;
   created_at: string;
@@ -84,9 +111,6 @@ interface EvaluationRecord {
 
 type FilterType = 'all' | 'high_risk' | AppointmentStatus;
 
-const CLINIC_LOCATION = 'ศูนย์ศุภระ ชั้น B3 อาคารทีปังกรรัศมีโชติ มหาวิทยาลัยนวมินทราธิราช';
-const DAILY_SLOT_CAPACITY = 4;
-const FOLLOWUP_SLOTS = ['09:00 - 10:00', '10:30 - 11:30', '13:30 - 14:30', '15:00 - 16:00'];
 const THAI_DAYS_SHORT = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
 const THAI_MONTHS_SHORT = [
   'ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.',
@@ -106,16 +130,25 @@ function formatIsoToThaiDisplay(isoDate: string): string {
     : `${dayShort} ${d} ${monthShort} ${beShort}`;
 }
 
+/** Picks the nearest Mon / Tue / Wed ~14 days from today */
 function getDefaultFollowUpIso(): string {
   const d = new Date();
+  d.setHours(0, 0, 0, 0);
   d.setDate(d.getDate() + 14);
-  // Shift weekend forward to Monday
-  if (d.getDay() === 6) d.setDate(d.getDate() + 2);
-  if (d.getDay() === 0) d.setDate(d.getDate() + 1);
+  while (!isServiceDayDate(d)) {
+    d.setDate(d.getDate() + 1);
+  }
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, '0');
   const day = String(d.getDate()).padStart(2, '0');
   return `${y}-${m}-${day}`;
+}
+
+function formatShortTime(iso?: string | null): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
 }
 
 export function AdminScreen({ onBack }: AdminScreenProps) {
@@ -130,9 +163,16 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
   const [resetNotice, setResetNotice] = useState<string | null>(null);
   const [resetLoading, setResetLoading] = useState(false);
 
+  const [activeTab, setActiveTab] = useState<AdminWorkspaceTab>('queue');
   const [appointments, setAppointments] = useState<AppointmentRecord[]>([]);
   const [visitNotesMap, setVisitNotesMap] = useState<Record<string, VisitNoteRecord>>({});
   const [evaluationsMap, setEvaluationsMap] = useState<Record<string, EvaluationRecord>>({});
+  const [affiliationOptions, setAffiliationOptions] = useState<AffiliationOptionRecord[]>(
+    DEFAULT_AFFILIATION_OPTIONS
+  );
+  const [affTableReady, setAffTableReady] = useState<boolean>(true);
+  const [realtimeLive, setRealtimeLive] = useState<boolean>(false);
+
   const [loadingData, setLoadingData] = useState(false);
   const [dataError, setDataError] = useState<string | null>(null);
   const [actionToast, setActionToast] = useState<string | null>(null);
@@ -144,12 +184,22 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [showLinePreview, setShowLinePreview] = useState(false);
 
+  // Affiliation / Short-Course Manager Form State
+  const [newAffName, setNewAffName] = useState('');
+  const [newAffRole, setNewAffRole] = useState<UserRoleType>('student');
+  const [newAffCategory, setNewAffCategory] = useState<AffiliationCategory>('short_course');
+  const [newAffRequiresYear, setNewAffRequiresYear] = useState(false);
+  const [newAffActive, setNewAffActive] = useState(true);
+  const [savingAff, setSavingAff] = useState(false);
+  const [togglingAffId, setTogglingAffId] = useState<string | null>(null);
+  const [confirmDeleteAffId, setConfirmDeleteAffId] = useState<string | null>(null);
+
   // Flow 3: Post-Visit Completion Modal state
   const [completingAppt, setCompletingAppt] = useState<AppointmentRecord | null>(null);
   const [visitNoteInput, setVisitNoteInput] = useState('');
   const [hasNextAppt, setHasNextAppt] = useState(false);
   const [nextApptIso, setNextApptIso] = useState(getDefaultFollowUpIso);
-  const [nextApptSlot, setNextApptSlot] = useState(FOLLOWUP_SLOTS[0]);
+  const [nextApptSlot, setNextApptSlot] = useState(ALL_SERVICE_SLOTS[0]);
   const [submittingVisit, setSubmittingVisit] = useState(false);
 
   // Check active Supabase Auth session
@@ -182,60 +232,134 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
     };
   }, []);
 
-  const fetchAppointments = async () => {
-    if (!supabase || !sessionEmail) return;
-    setLoadingData(true);
-    setDataError(null);
-    try {
-      const { data, error } = await supabase
-        .from('appointments')
-        .select('*')
-        .order('is_high_risk', { ascending: false })
-        .order('created_at', { ascending: false });
-
-      if (error) throw new Error(error.message);
-      setAppointments((data as AppointmentRecord[]) || []);
-
-      // Fetch confidential visit notes & 5-level LINE evaluations (gracefully ignore if tables not created yet)
-      const [notesRes, evalsRes] = await Promise.all([
-        supabase.from('visit_notes').select('*').order('created_at', { ascending: false }),
-        supabase.from('evaluations').select('*'),
-      ]);
-
-      if (!notesRes.error && Array.isArray(notesRes.data)) {
-        const nMap: Record<string, VisitNoteRecord> = {};
-        for (const row of notesRes.data as VisitNoteRecord[]) {
-          if (!nMap[row.appointment_id]) nMap[row.appointment_id] = row;
-        }
-        setVisitNotesMap(nMap);
+  const fetchAppointments = useCallback(
+    async (silent = false) => {
+      if (!supabase || !sessionEmail) return;
+      if (!silent) {
+        setLoadingData(true);
+        setDataError(null);
       }
+      try {
+        const { data, error } = await supabase
+          .from('appointments')
+          .select('*')
+          .order('is_high_risk', { ascending: false })
+          .order('created_at', { ascending: false });
 
-      if (!evalsRes.error && Array.isArray(evalsRes.data)) {
-        const eMap: Record<string, EvaluationRecord> = {};
-        for (const row of evalsRes.data as EvaluationRecord[]) {
-          eMap[row.appointment_id] = row;
+        if (error) throw new Error(error.message);
+        setAppointments((data as AppointmentRecord[]) || []);
+
+        const [notesRes, evalsRes, affRes] = await Promise.all([
+          supabase.from('visit_notes').select('*').order('created_at', { ascending: false }),
+          supabase.from('evaluations').select('*'),
+          supabase
+            .from('affiliation_options')
+            .select('*')
+            .order('sort_order', { ascending: true })
+            .order('name', { ascending: true }),
+        ]);
+
+        if (!notesRes.error && Array.isArray(notesRes.data)) {
+          const nMap: Record<string, VisitNoteRecord> = {};
+          for (const row of notesRes.data as VisitNoteRecord[]) {
+            if (!nMap[row.appointment_id]) nMap[row.appointment_id] = row;
+          }
+          setVisitNotesMap(nMap);
         }
-        setEvaluationsMap(eMap);
+
+        if (!evalsRes.error && Array.isArray(evalsRes.data)) {
+          const eMap: Record<string, EvaluationRecord> = {};
+          for (const row of evalsRes.data as EvaluationRecord[]) {
+            eMap[row.appointment_id] = row;
+          }
+          setEvaluationsMap(eMap);
+        }
+
+        if (!affRes.error && Array.isArray(affRes.data)) {
+          setAffTableReady(true);
+          if (affRes.data.length > 0) {
+            setAffiliationOptions(affRes.data as AffiliationOptionRecord[]);
+          }
+        } else if (affRes.error) {
+          setAffTableReady(false);
+        }
+
+        setLastUpdated(
+          new Date().toLocaleTimeString('th-TH', {
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit',
+          })
+        );
+      } catch (err) {
+        if (!silent) {
+          setDataError(err instanceof Error ? err.message : 'ไม่สามารถโหลดข้อมูลนัดหมายได้');
+        }
+      } finally {
+        if (!silent) setLoadingData(false);
       }
+    },
+    [sessionEmail]
+  );
 
-      setLastUpdated(
-        new Date().toLocaleTimeString('th-TH', {
-          hour: '2-digit',
-          minute: '2-digit',
-        })
-      );
-    } catch (err) {
-      setDataError(err instanceof Error ? err.message : 'ไม่สามารถโหลดข้อมูลนัดหมายได้');
-    } finally {
-      setLoadingData(false);
-    }
-  };
-
+  // Initial load + Bulletproof Live Sync (Supabase Realtime + Focus/Visibility + 15s silent poll)
   useEffect(() => {
-    if (sessionEmail) {
-      fetchAppointments();
-    }
-  }, [sessionEmail]);
+    if (!sessionEmail || !supabase) return;
+
+    fetchAppointments(false);
+
+    // 1. Supabase Realtime subscription (sub-second sync when user confirms/cancels/rates in LINE!)
+    const channel = supabase
+      .channel('nmu-smile-admin-live-sync')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'appointments' },
+        () => {
+          fetchAppointments(true);
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'evaluations' },
+        () => {
+          fetchAppointments(true);
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'affiliation_options' },
+        () => {
+          fetchAppointments(true);
+        }
+      )
+      .subscribe((status) => {
+        setRealtimeLive(status === 'SUBSCRIBED');
+      });
+
+    // 2. Window focus & tab visibility refresh
+    const onFocusOrVisible = () => {
+      if (document.visibilityState === 'visible') {
+        fetchAppointments(true);
+      }
+    };
+    window.addEventListener('focus', onFocusOrVisible);
+    document.addEventListener('visibilitychange', onFocusOrVisible);
+
+    // 3. Lightweight 15-second silent background sync (guarantees auto-sync even before Realtime SQL is applied)
+    const pollId = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        fetchAppointments(true);
+      }
+    }, 15_000);
+
+    return () => {
+      window.clearInterval(pollId);
+      window.removeEventListener('focus', onFocusOrVisible);
+      document.removeEventListener('visibilitychange', onFocusOrVisible);
+      supabase?.removeChannel(channel);
+      setRealtimeLive(false);
+    };
+  }, [sessionEmail, fetchAppointments]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -294,15 +418,46 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
     if (!supabase) return;
     setUpdatingId(id);
     setConfirmDeleteId(null);
+    const nowIso = new Date().toISOString();
+    const extendedPatch: Record<string, unknown> = { status: newStatus };
+    if (newStatus === 'confirmed') {
+      extendedPatch.confirmed_via = 'admin';
+      extendedPatch.confirmed_at = nowIso;
+    } else if (newStatus === 'cancelled') {
+      extendedPatch.cancelled_via = 'admin';
+      extendedPatch.cancelled_at = nowIso;
+    }
+
     try {
-      const { error } = await supabase
+      let { error } = await supabase
         .from('appointments')
-        .update({ status: newStatus })
+        .update(extendedPatch)
         .eq('id', id);
+
+      if (error && error.message.toLowerCase().includes('column')) {
+        const retry = await supabase
+          .from('appointments')
+          .update({ status: newStatus })
+          .eq('id', id);
+        error = retry.error;
+      }
 
       if (error) throw new Error(error.message);
       setAppointments((prev) =>
-        prev.map((item) => (item.id === id ? { ...item, status: newStatus } : item))
+        prev.map((item) =>
+          item.id === id
+            ? {
+                ...item,
+                status: newStatus,
+                ...(newStatus === 'confirmed'
+                  ? { confirmed_via: 'admin' as const, confirmed_at: nowIso }
+                  : {}),
+                ...(newStatus === 'cancelled'
+                  ? { cancelled_via: 'admin' as const, cancelled_at: nowIso }
+                  : {}),
+              }
+            : item
+        )
       );
     } catch {
       setDataError('ไม่สามารถอัปเดตสถานะได้ กรุณาลองใหม่');
@@ -326,19 +481,127 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
     }
   };
 
+  // =========================================================================
+  // Affiliation & Short-Course CRUD Handlers (Show / Hide / Add / Delete)
+  // =========================================================================
+  const handleToggleAffiliationActive = async (opt: AffiliationOptionRecord) => {
+    if (!supabase || !affTableReady) {
+      setDataError('กรุณารันไฟล์ supabase_setup.sql ล่าสุดใน Supabase SQL Editor ก่อนแก้ไขรายการสังกัดครับ');
+      return;
+    }
+    setTogglingAffId(opt.id);
+    setDataError(null);
+    const nextVal = !opt.is_active;
+    try {
+      const { error } = await supabase
+        .from('affiliation_options')
+        .update({ is_active: nextVal })
+        .eq('id', opt.id);
+      if (error) throw new Error(error.message);
+      setAffiliationOptions((prev) =>
+        prev.map((item) => (item.id === opt.id ? { ...item, is_active: nextVal } : item))
+      );
+      setActionToast(
+        nextVal
+          ? `เปิดแสดง "${opt.name}" บนหน้าจองนัดหมายแล้วครับ`
+          : `ซ่อน "${opt.name}" จากหน้าจองนัดหมายแล้วครับ (ข้อมูลเดิมในสถิติยังคงอยู่ครบ)`
+      );
+    } catch (err) {
+      setDataError(err instanceof Error ? err.message : 'ไม่สามารถเปลี่ยนสถานะการแสดงผลได้');
+    } finally {
+      setTogglingAffId(null);
+    }
+  };
+
+  const handleAddAffiliation = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanName = newAffName.trim();
+    if (!cleanName) return;
+    if (!supabase || !affTableReady) {
+      setDataError('กรุณารันไฟล์ supabase_setup.sql ล่าสุดใน Supabase SQL Editor ก่อนเพิ่มรายการครับ');
+      return;
+    }
+    setSavingAff(true);
+    setDataError(null);
+    const effectiveCategory: AffiliationCategory =
+      newAffRole === 'staff' ? 'faculty' : newAffCategory;
+    const effectiveReqYear = newAffRole === 'student' ? newAffRequiresYear : false;
+
+    try {
+      const maxOrder = affiliationOptions.reduce((m, o) => Math.max(m, o.sort_order || 0), 100);
+      const { data, error } = await supabase
+        .from('affiliation_options')
+        .insert([
+          {
+            name: cleanName,
+            user_role: newAffRole,
+            category: effectiveCategory,
+            requires_year_level: effectiveReqYear,
+            is_active: newAffActive,
+            sort_order: maxOrder + 10,
+          },
+        ])
+        .select()
+        .single();
+
+      if (error) {
+        if (error.code === '23505') {
+          throw new Error(`มีชื่อ "${cleanName}" ในกลุ่มนี้แล้วครับ`);
+        }
+        throw new Error(error.message);
+      }
+
+      if (data) {
+        setAffiliationOptions((prev) => [...prev, data as AffiliationOptionRecord]);
+      }
+      setNewAffName('');
+      setActionToast(`เพิ่ม "${cleanName}" เรียบร้อยแล้วครับ!`);
+    } catch (err) {
+      setDataError(err instanceof Error ? err.message : 'ไม่สามารถเพิ่มรายการสังกัดได้');
+    } finally {
+      setSavingAff(false);
+    }
+  };
+
+  const handleDeleteAffiliation = async (opt: AffiliationOptionRecord) => {
+    if (!supabase || !affTableReady) return;
+    setTogglingAffId(opt.id);
+    setDataError(null);
+    try {
+      const { error } = await supabase
+        .from('affiliation_options')
+        .delete()
+        .eq('id', opt.id);
+      if (error) throw new Error(error.message);
+      setAffiliationOptions((prev) => prev.filter((item) => item.id !== opt.id));
+      setConfirmDeleteAffId(null);
+      setActionToast(`ลบ "${opt.name}" ออกจากตัวเลือกเรียบร้อยแล้วครับ`);
+    } catch (err) {
+      setDataError(err instanceof Error ? err.message : 'ไม่สามารถลบรายการสังกัดได้');
+    } finally {
+      setTogglingAffId(null);
+    }
+  };
+
   const openCompleteVisitModal = (appt: AppointmentRecord) => {
     setCompletingAppt(appt);
     setVisitNoteInput(visitNotesMap[appt.id]?.note_detail || '');
     setHasNextAppt(false);
     setNextApptIso(getDefaultFollowUpIso());
-    setNextApptSlot(FOLLOWUP_SLOTS[0]);
+    setNextApptSlot(ALL_SERVICE_SLOTS[0]);
     setDataError(null);
   };
 
-  // Flow 3: Save clinical note + optional follow-up booking + trigger LINE Card #3 (Post-Visit & 5-Level Rating)
+  const isNextApptValidDay = !hasNextAppt || isServiceDayIso(nextApptIso);
+
+  // Flow 3: Save clinical note + optional follow-up booking + trigger LINE Card #3
   const handleCompleteVisitSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!supabase || !completingAppt) return;
+    if (hasNextAppt && !isServiceDayIso(nextApptIso)) {
+      setDataError(`ศูนย์ศุภรเปิดให้บริการเฉพาะวัน${CLINIC_SERVICE_DAYS_LABEL} กรุณาเลือกวันนัดครั้งถัดไปใหม่ครับ`);
+      return;
+    }
 
     setSubmittingVisit(true);
     setDataError(null);
@@ -382,40 +645,46 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
               handledViaApi = true;
               lineSent = Boolean(json.lineSent);
               lineReason = json.lineReason || '';
+            } else if (res.status === 400 && json?.error) {
+              throw new Error(json.error);
             }
           }
-        } catch {
-          // Local dev without Vercel API — fallback to direct Supabase update below
+        } catch (apiErr) {
+          if (apiErr instanceof Error && apiErr.message.includes('จันทร์ / อังคาร / พุธ')) {
+            throw apiErr;
+          }
         }
       }
 
       if (!handledViaApi) {
-        // Direct Supabase fallback (updates status, saves visit note & creates follow-up booking)
         let nextBookingId: string | null = null;
         if (nextAppointmentPayload) {
           const nextRefCode = `BK-${Math.floor(1000 + Math.random() * 9000)}`;
-          const { data: createdNext } = await supabase
+          const nextBase = {
+            ref_code: nextRefCode,
+            channel: completingAppt.channel || 'onsite',
+            appointment_date: nextAppointmentPayload.appointmentDate,
+            appointment_date_iso: nextAppointmentPayload.appointmentDateIso,
+            time_slot: nextAppointmentPayload.timeSlot,
+            nickname: completingAppt.nickname,
+            contact: completingAppt.contact,
+            affiliation: completingAppt.affiliation || '',
+            year_level: completingAppt.year_level || '',
+            preferred_language: completingAppt.preferred_language || 'th',
+            note: `[นัดต่อเนื่องจาก ${completingAppt.ref_code}]`,
+            is_high_risk: Boolean(completingAppt.is_high_risk),
+            line_user_id: completingAppt.line_user_id || null,
+            status: 'pending',
+          };
+          let { data: createdNext, error: nextErr } = await supabase
             .from('appointments')
-            .insert([
-              {
-                ref_code: nextRefCode,
-                channel: completingAppt.channel || 'onsite',
-                appointment_date: nextAppointmentPayload.appointmentDate,
-                appointment_date_iso: nextAppointmentPayload.appointmentDateIso,
-                time_slot: nextAppointmentPayload.timeSlot,
-                nickname: completingAppt.nickname,
-                contact: completingAppt.contact,
-                affiliation: completingAppt.affiliation || '',
-                year_level: completingAppt.year_level || '',
-                preferred_language: completingAppt.preferred_language || 'th',
-                note: `[นัดต่อเนื่องจาก ${completingAppt.ref_code}]`,
-                is_high_risk: Boolean(completingAppt.is_high_risk),
-                line_user_id: completingAppt.line_user_id || null,
-                status: 'pending',
-              },
-            ])
+            .insert([{ ...nextBase, user_role: completingAppt.user_role || 'student' }])
             .select()
             .single();
+          if (nextErr && nextErr.message.toLowerCase().includes('column')) {
+            const retry = await supabase.from('appointments').insert([nextBase]).select().single();
+            createdNext = retry.data;
+          }
           nextBookingId = createdNext?.id || null;
         }
 
@@ -444,7 +713,7 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
       }
 
       setCompletingAppt(null);
-      await fetchAppointments();
+      await fetchAppointments(false);
       setActionToast(
         lineSent
           ? 'บันทึกผลการตรวจเรียบร้อย และส่งการ์ดสรุป + แบบประเมิน 5 ระดับเข้าแชท LINE แล้วครับ!'
@@ -519,10 +788,16 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
       'รหัสอ้างอิง',
       'วันที่นัด',
       'ช่วงเวลา',
+      'ประเภทผู้รับบริการ',
+      'สังกัด',
+      'ชั้นปี',
       'นามแฝง',
       'ติดต่อ',
+      'ภาษาสื่อสาร',
       'เร่งด่วน',
       'สถานะ',
+      'ยืนยันผ่าน',
+      'คะแนนประเมิน',
       'บันทึกเบื้องต้น',
       'เวลาที่ส่งคำขอ',
     ];
@@ -530,10 +805,16 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
       a.ref_code,
       a.appointment_date,
       a.time_slot,
+      a.user_role === 'staff' ? 'บุคลากร' : 'นักศึกษา',
+      `"${(a.affiliation || '').replace(/"/g, '""')}"`,
+      a.year_level || '-',
       `"${(a.nickname || '').replace(/"/g, '""')}"`,
       `"${(a.contact || '').replace(/"/g, '""')}"`,
+      a.preferred_language === 'en' ? 'English' : 'ภาษาไทย',
       a.is_high_risk ? 'เร่งด่วน (High Risk)' : 'ปกติ',
       a.status,
+      a.confirmed_via === 'line' ? 'LINE OA' : a.confirmed_via === 'admin' ? 'Admin' : '-',
+      evaluationsMap[a.id]?.score ?? '-',
       `"${(a.note || '').replace(/"/g, '""')}"`,
       new Date(a.created_at).toLocaleString('th-TH'),
     ]);
@@ -604,12 +885,25 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
           item.nickname.toLowerCase().includes(q) ||
           item.contact.toLowerCase().includes(q) ||
           item.appointment_date.toLowerCase().includes(q) ||
+          (item.affiliation || '').toLowerCase().includes(q) ||
           (item.note || '').toLowerCase().includes(q)
         );
       }
       return true;
     });
   }, [appointments, filter, searchQuery]);
+
+  // Grouped affiliation options for Tab 3 (Short-Course & Faculty Manager)
+  const groupedAffiliations = useMemo(() => {
+    const shortCourses = affiliationOptions.filter(
+      (o) => o.user_role === 'student' && o.category === 'short_course'
+    );
+    const studentFaculties = affiliationOptions.filter(
+      (o) => o.user_role === 'student' && o.category !== 'short_course'
+    );
+    const staffUnits = affiliationOptions.filter((o) => o.user_role === 'staff');
+    return { shortCourses, studentFaculties, staffUnits };
+  }, [affiliationOptions]);
 
   const statusMeta: Record<
     AppointmentStatus,
@@ -694,7 +988,7 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
               </div>
 
               <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-k-blue-soft text-k-blue-deep text-[11px] font-extrabold">
-                <Lock className="w-3.5 h-3.5" /> เจ้าหน้าที่ศูนย์ศุภระ NMU-Smile
+                <Lock className="w-3.5 h-3.5" /> เจ้าหน้าที่ศูนย์ศุภร NMU-Smile
               </div>
 
               <div className="space-y-1">
@@ -702,7 +996,7 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
                   เข้าสู่ระบบจัดการนัดหมาย
                 </h1>
                 <p className="text-xs text-k-slate leading-relaxed font-medium">
-                  ลงชื่อเข้าใช้ด้วยบัญชีนักจิตวิทยาหรือเจ้าหน้าที่ เพื่อดูแลและยืนยันคิวรับคำปรึกษา
+                  ลงชื่อเข้าใช้ด้วยบัญชีนักจิตวิทยาหรือเจ้าหน้าที่ เพื่อดูแลคิว วิเคราะห์สถิติ และจัดการโครงการอบรม
                 </p>
               </div>
             </div>
@@ -806,7 +1100,7 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
             <div className="pt-3 border-t border-k-border text-center space-y-2.5">
               <p className="text-[11px] text-k-slate font-semibold flex items-center justify-center gap-1.5">
                 <MapPin className="w-3.5 h-3.5 text-k-blue shrink-0" />
-                <span>ศูนย์ศุภระ ชั้น B3 อาคารทีปังกรรัศมีโชติ</span>
+                <span>ศูนย์ศุภร ชั้น B3 อาคารทีปังกรรัศมีโชติ</span>
               </p>
               <p className="text-[10px] text-k-muted">
                 จำกัดการเข้าถึงเฉพาะเจ้าหน้าที่ที่ได้รับสิทธิ์ตามนโยบาย PDPA
@@ -817,7 +1111,9 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-k-mint-soft border border-k-mint/40 text-k-mint-deep text-xs font-extrabold hover:bg-k-mint hover:text-white transition-colors"
               >
                 <MessageCircle className="w-3.5 h-3.5" />
-                {showLinePreview ? 'ซ่อนตัวอย่างการ์ด LINE OA' : 'ดูตัวอย่างการ์ดข้อความ LINE OA (3 แบบ)'}
+                {showLinePreview
+                  ? 'ซ่อนตัวอย่างการ์ด LINE OA'
+                  : 'ดูตัวอย่างการ์ด LINE OA + การ์ดตอบกลับ 08:30 / รีวิว'}
               </button>
             </div>
           </div>
@@ -835,8 +1131,99 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
   // AUTHENTICATED COUNSELOR WORKSPACE VIEW
   const hasActiveFilterOrSearch = filter !== 'all' || searchQuery.trim().length > 0;
 
+  const renderAffiliationRow = (opt: AffiliationOptionRecord) => {
+    const busy = togglingAffId === opt.id;
+    const confirmingDel = confirmDeleteAffId === opt.id;
+    return (
+      <div
+        key={opt.id}
+        className={`p-3.5 rounded-2xl border-2 flex flex-wrap items-center justify-between gap-3 transition-all ${
+          opt.is_active
+            ? 'bg-white border-k-border'
+            : 'bg-k-surface/75 border-dashed border-k-border/80 opacity-85'
+        }`}
+      >
+        <div className="min-w-0 flex-1 space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs sm:text-sm font-extrabold text-k-ink">{opt.name}</span>
+            <span
+              className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full ${
+                opt.is_active
+                  ? 'bg-k-mint-soft text-k-mint-deep'
+                  : 'bg-gray-200 text-k-slate'
+              }`}
+            >
+              {opt.is_active ? 'กำลังแสดงบนหน้าจอง' : 'ซ่อนอยู่'}
+            </span>
+            {opt.requires_year_level && (
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-k-blue-soft text-k-blue-deep">
+                แสดงชั้นปี 1–6
+              </span>
+            )}
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          {/* Show / Hide Toggle Button */}
+          <button
+            type="button"
+            disabled={busy || !affTableReady}
+            onClick={() => handleToggleAffiliationActive(opt)}
+            className={`px-3.5 py-1.5 rounded-full text-xs font-extrabold inline-flex items-center gap-1.5 border-2 transition-all active:scale-95 disabled:opacity-50 ${
+              opt.is_active
+                ? 'bg-k-mint text-white border-k-mint hover:bg-k-mint-deep'
+                : 'bg-white text-k-ink border-k-border hover:border-k-ink/40'
+            }`}
+          >
+            {busy ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : opt.is_active ? (
+              <Eye className="w-3.5 h-3.5" />
+            ) : (
+              <EyeOff className="w-3.5 h-3.5" />
+            )}
+            <span>{opt.is_active ? 'แสดงอยู่' : 'ซ่อนอยู่'}</span>
+          </button>
+
+          {/* Delete with inline confirmation */}
+          {confirmingDel ? (
+            <div className="flex items-center gap-1.5 bg-k-coral-soft border border-k-coral/40 px-2.5 py-1 rounded-full">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => handleDeleteAffiliation(opt)}
+                className="text-[11px] font-extrabold text-white bg-k-coral px-2.5 py-0.5 rounded-full hover:bg-k-coral-deep"
+              >
+                ยืนยันลบ
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => setConfirmDeleteAffId(null)}
+                className="text-[11px] font-bold text-k-slate px-1.5"
+              >
+                ยกเลิก
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              disabled={busy || !affTableReady}
+              onClick={() => setConfirmDeleteAffId(opt.id)}
+              aria-label={`ลบ ${opt.name}`}
+              title="ลบรายการนี้"
+              className="w-8 h-8 rounded-full bg-k-surface hover:bg-k-coral-soft text-k-muted hover:text-k-coral-deep flex items-center justify-center transition-colors disabled:opacity-40"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  };
+
   return (
-    <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pb-28 lg:pb-16 pt-2 space-y-6">
+    <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pb-28 lg:pb-16 pt-2 space-y-5">
       {/* 1. Counselor Workspace Banner Header */}
       <div className="rounded-squircle-lg bg-[#6E8CEF] dot-texture-light text-white p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-card-clean">
         <div className="flex items-start sm:items-center gap-3.5">
@@ -855,16 +1242,20 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
 
           <div className="min-w-0">
             <h1 className="text-base sm:text-xl font-extrabold leading-tight">
-              ระบบจัดการนัดหมาย NMU-Smile
+              ระบบจัดการนัดหมายและสถิติ ศูนย์ศุภร NMU-Smile
             </h1>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-xs text-white/85">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-xs text-white/90">
               <span className="inline-flex items-center gap-1 font-semibold truncate">
                 <ShieldCheck className="w-3.5 h-3.5 text-k-yellow shrink-0" />
                 {sessionEmail}
               </span>
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/20 text-[10px] font-extrabold">
+                <Radio className={`w-3 h-3 ${realtimeLive ? 'text-[#7CFFCB] animate-pulse' : 'text-white/80'}`} />
+                {realtimeLive ? 'ซิงค์สด Realtime (LINE ↔ Admin)' : 'ซิงค์อัตโนมัติทุก 15 วิ'}
+              </span>
               {lastUpdated && (
-                <span className="inline-flex items-center gap-1">
-                  <Clock className="w-3 h-3 shrink-0" /> อัปเดต {lastUpdated} น.
+                <span className="inline-flex items-center gap-1 text-[11px]">
+                  <Clock className="w-3 h-3 shrink-0" /> ล่าสุด {lastUpdated} น.
                 </span>
               )}
             </div>
@@ -882,11 +1273,11 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
             }`}
           >
             <MessageCircle className="w-3.5 h-3.5" />{' '}
-            {showLinePreview ? 'ซ่อนตัวอย่างการ์ด LINE' : 'ตัวอย่างการ์ด LINE OA'}
+            {showLinePreview ? 'ซ่อนตัวอย่างการ์ด LINE' : 'ตัวอย่างการ์ด LINE'}
           </button>
           <button
             type="button"
-            onClick={fetchAppointments}
+            onClick={() => fetchAppointments(false)}
             disabled={loadingData}
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white/20 hover:bg-white/30 text-white text-xs font-extrabold transition-colors disabled:opacity-50"
           >
@@ -898,12 +1289,71 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
             onClick={handleExportCSV}
             disabled={filteredAppointments.length === 0}
           >
-            <Download className="w-3.5 h-3.5" /> Export CSV ({filteredAppointments.length})
+            <Download className="w-3.5 h-3.5" /> CSV ({filteredAppointments.length})
           </Button>
           <Button variant="coral" size="sm" onClick={handleLogout}>
-            <LogOut className="w-3.5 h-3.5" /> ออกจากระบบ
+            <LogOut className="w-3.5 h-3.5" /> ออก
           </Button>
         </div>
+      </div>
+
+      {/* 2. Primary 3-Tab Workspace Switcher */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 bg-white p-2 rounded-squircle border-2 border-k-border shadow-card-clean">
+        {(
+          [
+            {
+              id: 'queue',
+              label: 'จัดการนัดหมาย',
+              sub: `คิวเปิดอยู่ ${stats.pending + stats.confirmed} • ทั้งหมด ${stats.total}`,
+              icon: ClipboardList,
+            },
+            {
+              id: 'analytics',
+              label: 'สถิติ & Data Science',
+              sub: 'ข้อมูลทั่วไป + วิเคราะห์เชิงลึกจัดเต็ม',
+              icon: BarChart3,
+            },
+            {
+              id: 'affiliations',
+              label: 'จัดการสังกัด / อบรมระยะสั้น',
+              sub: `เปิดแสดง ${affiliationOptions.filter((o) => o.is_active).length} / ${affiliationOptions.length} รายการ`,
+              icon: SlidersHorizontal,
+            },
+          ] as { id: AdminWorkspaceTab; label: string; sub: string; icon: typeof ClipboardList }[]
+        ).map((t) => {
+          const Icon = t.icon;
+          const active = activeTab === t.id;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setActiveTab(t.id)}
+              className={`px-4 py-3 rounded-2xl text-left transition-all flex items-center gap-3 ${
+                active
+                  ? 'bg-k-ink text-white shadow-sm'
+                  : 'bg-k-surface/65 text-k-ink hover:bg-k-surface'
+              }`}
+            >
+              <span
+                className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                  active ? 'bg-k-mint text-white' : 'bg-white text-k-blue border border-k-border'
+                }`}
+              >
+                <Icon className="w-4 h-4" />
+              </span>
+              <div className="min-w-0">
+                <span className="block text-xs sm:text-sm font-extrabold truncate">{t.label}</span>
+                <span
+                  className={`block text-[10px] font-semibold truncate ${
+                    active ? 'text-white/75' : 'text-k-muted'
+                  }`}
+                >
+                  {t.sub}
+                </span>
+              </div>
+            </button>
+          );
+        })}
       </div>
 
       {/* Collapsible Interactive LINE OA Flex Card Preview */}
@@ -913,7 +1363,7 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
         </div>
       )}
 
-      {/* Action Success Toast */}
+      {/* Global Toast / Error Banner */}
       {actionToast && (
         <div className="p-3.5 rounded-2xl bg-k-mint-soft border-2 border-k-mint/45 text-xs font-extrabold text-k-mint-deep flex items-center justify-between gap-2 animate-fadeIn">
           <span className="flex items-center gap-2">
@@ -931,608 +1381,906 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
         </div>
       )}
 
-      {/* 2. Interactive Colorful KPI Summary Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <button
-          type="button"
-          onClick={() => setFilter('all')}
-          className={`text-left bg-white p-4 sm:p-5 rounded-squircle border-2 transition-all hover:-translate-y-0.5 ${
-            filter === 'all' ? 'border-k-ink shadow-card-clean' : 'border-k-border'
-          }`}
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs text-k-slate font-extrabold">นัดหมายทั้งหมด</span>
-            <div className="w-9 h-9 rounded-xl bg-k-surface text-k-ink flex items-center justify-center shrink-0">
-              <ClipboardList className="w-4 h-4" />
-            </div>
-          </div>
-          <p className="text-2xl sm:text-3xl font-extrabold text-k-ink mt-2 tabular-nums">
-            {stats.total}
-          </p>
-          <p className="text-[11px] text-k-muted mt-0.5 font-medium">รายการสะสมทั้งหมด</p>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setFilter('pending')}
-          className={`text-left bg-white p-4 sm:p-5 rounded-squircle border-2 transition-all hover:-translate-y-0.5 ${
-            filter === 'pending' ? 'border-k-blue shadow-card-clean' : 'border-k-border'
-          }`}
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs text-k-blue-deep font-extrabold">รอยืนยันคิว</span>
-            <div className="w-9 h-9 rounded-xl bg-k-blue-soft text-k-blue-deep flex items-center justify-center shrink-0">
-              <Clock className="w-4 h-4" />
-            </div>
-          </div>
-          <p className="text-2xl sm:text-3xl font-extrabold text-k-blue mt-2 tabular-nums">
-            {stats.pending}
-          </p>
-          <p className="text-[11px] text-k-muted mt-0.5 font-medium">รอเจ้าหน้าที่ติดต่อกลับ</p>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setFilter('confirmed')}
-          className={`text-left bg-white p-4 sm:p-5 rounded-squircle border-2 transition-all hover:-translate-y-0.5 ${
-            filter === 'confirmed' ? 'border-k-mint shadow-card-clean' : 'border-k-border'
-          }`}
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs text-k-mint-deep font-extrabold">ยืนยันนัดแล้ว</span>
-            <div className="w-9 h-9 rounded-xl bg-k-mint-soft text-k-mint-deep flex items-center justify-center shrink-0">
-              <CheckCircle2 className="w-4 h-4" />
-            </div>
-          </div>
-          <p className="text-2xl sm:text-3xl font-extrabold text-k-mint-deep mt-2 tabular-nums">
-            {stats.confirmed}
-          </p>
-          <p className="text-[11px] text-k-muted mt-0.5 font-medium">พร้อมรับคำปรึกษา ณ ศูนย์</p>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setFilter('high_risk')}
-          className={`text-left p-4 sm:p-5 rounded-squircle border-2 transition-all hover:-translate-y-0.5 ${
-            stats.highRiskActive > 0 ? 'bg-k-coral-soft' : 'bg-white'
-          } ${filter === 'high_risk' ? 'border-k-coral shadow-card-clean' : 'border-k-coral/35'}`}
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs text-k-coral-deep font-extrabold">เคสเร่งด่วน</span>
-            <div className="w-9 h-9 rounded-xl bg-k-coral text-white flex items-center justify-center shrink-0">
-              <AlertTriangle className="w-4 h-4" />
-            </div>
-          </div>
-          <p className="text-2xl sm:text-3xl font-extrabold text-k-coral-deep mt-2 tabular-nums">
-            {stats.highRiskActive}
-          </p>
-          <p className="text-[11px] text-k-muted mt-0.5 font-medium">High Risk ที่ยังรอติดตาม</p>
-        </button>
-      </div>
-
-      {/* 3. Active Schedule Sidebar + Appointment Queue */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* Daily Schedule Sidebar */}
-        <div className="lg:col-span-4 space-y-4">
-          <div className="bg-white p-5 rounded-squircle-lg border-2 border-k-border shadow-card-clean space-y-3.5">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-sm font-extrabold text-k-ink flex items-center gap-1.5">
-                <Calendar className="w-4 h-4 text-k-blue" /> คิวนัดหมายรายวัน
-              </h2>
-              <span className="text-[11px] font-bold text-k-muted">ที่ยังเปิดอยู่</span>
-            </div>
-
-            {scheduleSummary.length === 0 ? (
-              <div className="p-4 rounded-2xl bg-k-surface text-center space-y-1">
-                <Calendar className="w-5 h-5 text-k-muted mx-auto" />
-                <p className="text-xs font-semibold text-k-muted">
-                  ยังไม่มีคิวนัดหมายที่เปิดอยู่
-                </p>
-              </div>
-            ) : (
-              <div className="space-y-2">
-                {scheduleSummary.map(([dateLabel, info]) => {
-                  const isActiveDate = searchQuery.trim() === dateLabel;
-                  const fillPercent = Math.min(100, Math.round((info.count / DAILY_SLOT_CAPACITY) * 100));
-                  return (
-                    <button
-                      type="button"
-                      key={dateLabel}
-                      onClick={() => setSearchQuery(isActiveDate ? '' : dateLabel)}
-                      className={`w-full text-left p-3.5 rounded-2xl border-2 text-xs transition-all space-y-2 ${
-                        isActiveDate
-                          ? 'bg-k-blue-soft border-k-blue'
-                          : 'bg-k-surface border-transparent hover:border-k-border'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-extrabold text-k-ink flex items-center gap-1.5">
-                          {dateLabel}
-                          {info.hasUrgent && (
-                            <span
-                              title="มีเคสเร่งด่วนในวันนี้"
-                              className="w-2 h-2 rounded-full bg-k-coral inline-block"
-                            />
-                          )}
-                        </span>
-                        <span className="px-2 py-0.5 rounded-full bg-white text-k-blue-deep font-extrabold text-[11px] tabular-nums border border-k-border">
-                          {info.count} / {DAILY_SLOT_CAPACITY} คิว
-                        </span>
-                      </div>
-
-                      <div className="h-2 w-full rounded-full bg-gray-200 overflow-hidden">
-                        <div
-                          className={`h-full rounded-full transition-all ${
-                            info.count >= DAILY_SLOT_CAPACITY ? 'bg-k-coral' : 'bg-k-blue'
-                          }`}
-                          style={{ width: `${fillPercent}%` }}
-                        />
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-
-            <div className="pt-3 border-t border-k-border flex items-start gap-2 text-[11px] text-k-slate font-semibold">
-              <MapPin className="w-3.5 h-3.5 text-k-mint-deep shrink-0 mt-0.5" />
-              <a
-                href="https://maps.app.goo.gl/X3fiPzpkw4ECQNEUA"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="hover:text-k-blue hover:underline transition-colors"
-              >
-                {CLINIC_LOCATION}
-              </a>
-            </div>
-          </div>
+      {dataError && (
+        <div className="p-3.5 rounded-2xl bg-k-coral-soft border-2 border-k-coral/40 text-xs font-bold text-k-coral-deep flex items-center justify-between gap-2">
+          <span className="flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+            {dataError}
+          </span>
+          <button
+            type="button"
+            onClick={() => setDataError(null)}
+            aria-label="ปิดข้อความแจ้งเตือน"
+            className="p-1 rounded-lg hover:bg-white/60"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
         </div>
+      )}
 
-        {/* Main Appointment Queue */}
-        <div className="lg:col-span-8 space-y-4">
-          {/* Search + Filter Controls */}
-          <div className="bg-white p-5 rounded-squircle-lg border-2 border-k-border shadow-card-clean space-y-3.5">
-            <div className="relative">
-              <Search className="w-4 h-4 text-k-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="ค้นหารหัส BK-..., นามแฝง, เบอร์โทรศัพท์, วันที่ หรือบันทึก..."
-                aria-label="ค้นหารายการนัดหมาย"
-                className="w-full pl-10 pr-10 py-2.5 rounded-2xl border-2 border-transparent bg-k-surface text-xs font-medium text-k-ink placeholder:text-k-muted focus:outline-none focus:bg-white focus:border-k-blue transition-all"
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  onClick={() => setSearchQuery('')}
-                  aria-label="ล้างคำค้นหา"
-                  className="w-6 h-6 rounded-full bg-gray-200 text-k-ink hover:bg-gray-300 flex items-center justify-center absolute right-2.5 top-1/2 -translate-y-1/2 transition-colors"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
+      {/* ===================================================================== */}
+      {/* TAB 2: STAFF STATISTICS & DATA SCIENCE DEEP DIVE                      */}
+      {/* ===================================================================== */}
+      {activeTab === 'analytics' && (
+        <AdminAnalytics
+          appointments={appointments}
+          evaluationsMap={evaluationsMap}
+          affiliationOptions={affiliationOptions}
+        />
+      )}
 
-            <div className="flex flex-wrap gap-1.5">
-              {(
-                [
-                  { id: 'all', label: 'ทั้งหมด' },
-                  { id: 'high_risk', label: 'เคสเร่งด่วน' },
-                  { id: 'pending', label: 'รอยืนยัน' },
-                  { id: 'confirmed', label: 'ยืนยันแล้ว' },
-                  { id: 'completed', label: 'เสร็จสิ้น' },
-                  { id: 'cancelled', label: 'ยกเลิก' },
-                ] as { id: FilterType; label: string }[]
-              ).map((tab) => {
-                const isActive = filter === tab.id;
-                const count = filterCounts[tab.id];
-                const isUrgentTab = tab.id === 'high_risk' && count > 0;
-
-                return (
-                  <button
-                    type="button"
-                    key={tab.id}
-                    onClick={() => setFilter(tab.id)}
-                    className={`px-3.5 py-1.5 rounded-full text-xs font-extrabold transition-all border inline-flex items-center gap-1.5 ${
-                      isActive
-                        ? isUrgentTab
-                          ? 'bg-k-coral text-white border-k-coral'
-                          : 'bg-k-ink text-white border-k-ink'
-                        : isUrgentTab
-                          ? 'bg-k-coral-soft text-k-coral-deep border-k-coral/35 hover:bg-k-coral hover:text-white'
-                          : 'bg-k-surface text-k-slate border-transparent hover:bg-gray-200/80'
-                    }`}
-                  >
-                    <span>{tab.label}</span>
-                    <span
-                      className={`text-[10px] px-1.5 py-0.5 rounded-full tabular-nums leading-none ${
-                        isActive ? 'bg-white/25 text-white' : 'bg-white text-k-ink'
-                      }`}
-                    >
-                      {count}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="flex items-center justify-between text-xs text-k-muted pt-2 border-t border-k-border">
-              <span>
-                แสดง{' '}
-                <span className="font-extrabold text-k-ink tabular-nums">
-                  {filteredAppointments.length}
-                </span>{' '}
-                จากทั้งหมด{' '}
-                <span className="font-extrabold text-k-ink tabular-nums">
-                  {appointments.length}
-                </span>{' '}
-                รายการ
-              </span>
-
-              {hasActiveFilterOrSearch && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setFilter('all');
-                    setSearchQuery('');
-                  }}
-                  className="text-k-blue-deep font-extrabold hover:underline inline-flex items-center gap-1"
-                >
-                  <X className="w-3.5 h-3.5" /> ล้างตัวกรอง
-                </button>
-              )}
-            </div>
-          </div>
-
-          {dataError && (
-            <div className="p-3.5 rounded-2xl bg-k-coral-soft border-2 border-k-coral/40 text-xs font-bold text-k-coral-deep flex items-center justify-between gap-2">
-              <span className="flex items-center gap-2">
-                <AlertTriangle className="w-4 h-4 shrink-0" />
-                {dataError}
-              </span>
-              <button
-                type="button"
-                onClick={() => setDataError(null)}
-                aria-label="ปิดข้อความแจ้งเตือน"
-                className="p-1 rounded-lg hover:bg-white/60"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
+      {/* ===================================================================== */}
+      {/* TAB 3: DYNAMIC AFFILIATION & SHORT-COURSE TRAINING MANAGER            */}
+      {/* ===================================================================== */}
+      {activeTab === 'affiliations' && (
+        <div className="space-y-5 animate-fadeIn">
+          {!affTableReady && (
+            <div className="p-4 rounded-2xl bg-k-yellow-soft border-2 border-k-yellow/60 text-xs text-k-ink space-y-1">
+              <p className="font-extrabold text-k-yellow-deep flex items-center gap-1.5">
+                <AlertTriangle className="w-4 h-4 shrink-0" /> ยังไม่พบตาราง affiliation_options ใน Supabase
+              </p>
+              <p className="font-medium leading-relaxed">
+                กรุณานำไฟล์ <code className="font-bold">supabase_setup.sql</code> ล่าสุดไปกด Run ใน Supabase SQL Editor เพื่อเปิดใช้งานการเพิ่ม / ลบ / เปิด-ปิดโครงการอบรมระยะสั้นแบบบันทึกจริงครับ
+              </p>
             </div>
           )}
 
-          {/* Appointments List */}
-          {loadingData ? (
-            <div className="bg-white rounded-squircle-lg p-12 flex flex-col items-center justify-center gap-2.5 border-2 border-k-border">
-              <Loader2 className="w-6 h-6 animate-spin text-k-blue" />
-              <span className="text-xs font-bold text-k-muted">กำลังโหลดรายการนัดหมาย...</span>
-            </div>
-          ) : appointments.length === 0 ? (
-            <div className="bg-white rounded-squircle-lg p-10 text-center border-2 border-k-border space-y-3">
-              <div className="flex justify-center">
-                <Mascot color="mint" size={84} />
+          {/* Add New Program / Faculty / Staff Unit Form */}
+          <form
+            onSubmit={handleAddAffiliation}
+            className="bg-white rounded-squircle-lg p-5 border-2 border-k-border shadow-card-clean space-y-4"
+          >
+            <div className="flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-xl bg-k-mint text-white flex items-center justify-center shrink-0">
+                <Plus className="w-5 h-5" />
               </div>
-              <div className="space-y-1">
-                <p className="text-sm font-extrabold text-k-ink">ยังไม่มีรายการนัดหมายในระบบ</p>
-                <p className="text-xs text-k-muted">
-                  เมื่อนักศึกษาหรือบุคลากรส่งคำขอนัดหมาย รายการจะแสดงที่นี่ทันที
+              <div>
+                <h2 className="text-sm sm:text-base font-extrabold text-k-ink">
+                  เพิ่มโครงการอบรมระยะสั้น หรือ สังกัดใหม่
+                </h2>
+                <p className="text-[11px] text-k-muted font-medium">
+                  เช่น อบรมระยะสั้น-ผู้ช่วยพยาบาล, อบรมระยะสั้น-ผู้ช่วยทันตกรรม หรือหลักสูตรเฉพาะกิจ สามารถกดเปิด/ปิดการแสดงผลได้ทันทีตามช่วงจัดอบรม
                 </p>
               </div>
-              <Button variant="outline" size="sm" onClick={fetchAppointments}>
-                <RefreshCw className="w-3.5 h-3.5" /> รีเฟรชข้อมูล
-              </Button>
             </div>
-          ) : filteredAppointments.length === 0 ? (
-            <div className="bg-white rounded-squircle-lg p-10 text-center border-2 border-k-border space-y-3">
-              <div className="w-12 h-12 rounded-2xl bg-k-surface text-k-muted mx-auto flex items-center justify-center">
-                <Search className="w-5 h-5" />
-              </div>
-              <div className="space-y-1">
-                <p className="text-sm font-extrabold text-k-ink">ไม่พบรายการที่ตรงกับเงื่อนไข</p>
-                <p className="text-xs text-k-muted">
-                  ลองเปลี่ยนแถบสถานะหรือล้างคำค้นหาเพื่อดูรายการทั้งหมด
-                </p>
-              </div>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  setFilter('all');
-                  setSearchQuery('');
-                }}
-              >
-                แสดงนัดหมายทั้งหมด
-              </Button>
-            </div>
-          ) : (
-            <div className="space-y-3.5">
-              {filteredAppointments.map((appt) => {
-                const meta = statusMeta[appt.status];
-                const isUpdating = updatingId === appt.id;
-                const isActiveHighRisk =
-                  appt.is_high_risk && appt.status !== 'completed' && appt.status !== 'cancelled';
-                const isConfirmingDelete = confirmDeleteId === appt.id;
 
-                return (
-                  <article
-                    key={appt.id}
-                    className={`bg-white rounded-squircle border-2 shadow-card-clean overflow-hidden flex transition-all ${
-                      isActiveHighRisk ? 'border-k-coral' : 'border-k-border'
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
+              <div className="md:col-span-5">
+                <label className="text-xs font-extrabold text-k-ink block mb-1.5">
+                  ชื่อสังกัด / ชื่อโครงการอบรม <span className="text-k-coral">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={newAffName}
+                  onChange={(e) => setNewAffName(e.target.value)}
+                  placeholder="เช่น อบรมระยะสั้น-ผู้ช่วยเภสัชกรรม"
+                  className="w-full px-3.5 py-2.5 rounded-2xl border-2 border-k-border bg-k-surface text-xs font-semibold text-k-ink placeholder:text-k-muted focus:bg-white focus:border-k-blue focus:outline-none"
+                />
+              </div>
+
+              <div className="md:col-span-3">
+                <label className="text-xs font-extrabold text-k-ink block mb-1.5">
+                  จัดอยู่ในกลุ่ม
+                </label>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNewAffRole('student');
+                      setNewAffCategory('short_course');
+                      setNewAffRequiresYear(false);
+                    }}
+                    className={`py-2.5 px-2 rounded-xl text-xs font-extrabold border-2 transition-all ${
+                      newAffRole === 'student'
+                        ? 'bg-k-mint-soft border-k-mint text-k-mint-deep'
+                        : 'bg-k-surface border-transparent text-k-slate'
                     }`}
                   >
-                    {/* Left Priority / Status Bar */}
-                    <div
-                      className={`w-2 shrink-0 ${isActiveHighRisk ? 'bg-k-coral' : meta.bar}`}
-                    />
+                    นักศึกษา
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNewAffRole('staff');
+                      setNewAffCategory('faculty');
+                      setNewAffRequiresYear(false);
+                    }}
+                    className={`py-2.5 px-2 rounded-xl text-xs font-extrabold border-2 transition-all ${
+                      newAffRole === 'staff'
+                        ? 'bg-k-blue-soft border-k-blue text-k-blue-deep'
+                        : 'bg-k-surface border-transparent text-k-slate'
+                    }`}
+                  >
+                    บุคลากร
+                  </button>
+                </div>
+              </div>
 
-                    <div className="flex-1 min-w-0">
-                      {/* Card Top Row */}
-                      <div
-                        className={`px-4 py-3 flex flex-wrap items-center justify-between gap-2 border-b ${
-                          isActiveHighRisk
-                            ? 'bg-k-coral-soft border-k-coral/25'
-                            : 'border-k-border'
+              {newAffRole === 'student' && (
+                <div className="md:col-span-4">
+                  <label className="text-xs font-extrabold text-k-ink block mb-1.5">
+                    ประเภทย่อย (นักศึกษา)
+                  </label>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setNewAffCategory('short_course');
+                        setNewAffRequiresYear(false);
+                      }}
+                      className={`py-2.5 px-2 rounded-xl text-xs font-extrabold border-2 transition-all ${
+                        newAffCategory === 'short_course'
+                          ? 'bg-k-yellow-soft border-k-yellow text-k-yellow-deep'
+                          : 'bg-k-surface border-transparent text-k-slate'
+                      }`}
+                    >
+                      อบรมระยะสั้น
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setNewAffCategory('faculty');
+                        setNewAffRequiresYear(true);
+                      }}
+                      className={`py-2.5 px-2 rounded-xl text-xs font-extrabold border-2 transition-all ${
+                        newAffCategory === 'faculty'
+                          ? 'bg-k-ink border-k-ink text-white'
+                          : 'bg-k-surface border-transparent text-k-slate'
+                      }`}
+                    >
+                      คณะประจำ
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-k-border">
+              <div className="flex flex-wrap items-center gap-4 text-xs font-bold text-k-ink">
+                {newAffRole === 'student' && (
+                  <label className="inline-flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={newAffRequiresYear}
+                      onChange={(e) => setNewAffRequiresYear(e.target.checked)}
+                      className="w-4 h-4 accent-[#3B6AF0] rounded"
+                    />
+                    <span>แสดงช่องเลือกชั้นปี (ปี 1–6)</span>
+                  </label>
+                )}
+                <label className="inline-flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={newAffActive}
+                    onChange={(e) => setNewAffActive(e.target.checked)}
+                    className="w-4 h-4 accent-[#1EC98F] rounded"
+                  />
+                  <span>เปิดแสดงบนหน้าจองนัดหมายทันที</span>
+                </label>
+              </div>
+
+              <Button type="submit" variant="primary" size="sm" disabled={savingAff || !affTableReady}>
+                {savingAff ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" /> กำลังบันทึก...
+                  </>
+                ) : (
+                  <>
+                    <Plus className="w-3.5 h-3.5" /> เพิ่มตัวเลือกนี้
+                  </>
+                )}
+              </Button>
+            </div>
+          </form>
+
+          {/* Group 1: Student Short-Course Programs (Toggleable) */}
+          <div className="bg-white rounded-squircle-lg p-5 border-2 border-k-yellow/55 shadow-card-clean space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="w-8 h-8 rounded-xl bg-k-yellow-soft text-k-yellow-deep flex items-center justify-center shrink-0">
+                  <Sparkles className="w-4 h-4" />
+                </span>
+                <div>
+                  <h3 className="text-sm font-extrabold text-k-ink">
+                    นักศึกษา — โครงการอบรมระยะสั้น (เปิด/ปิดตามช่วงจัดอบรม)
+                  </h3>
+                  <p className="text-[11px] text-k-muted font-medium">
+                    นับรวมในสถิติกลุ่มนักศึกษา เมื่อหมดช่วงอบรมสามารถกดปุ่ม &quot;ซ่อน&quot; โดยข้อมูลสถิติเดิมจะไม่หายครับ
+                  </p>
+                </div>
+              </div>
+              <span className="text-xs font-extrabold px-2.5 py-1 rounded-full bg-k-yellow-soft text-k-yellow-deep tabular-nums">
+                {groupedAffiliations.shortCourses.length} โครงการ
+              </span>
+            </div>
+            {groupedAffiliations.shortCourses.length === 0 ? (
+              <p className="text-xs text-k-muted text-center py-4 bg-k-surface rounded-2xl">
+                ยังไม่มีโครงการอบรมระยะสั้น เพิ่มได้จากฟอร์มด้านบนเลยครับ
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {groupedAffiliations.shortCourses.map(renderAffiliationRow)}
+              </div>
+            )}
+          </div>
+
+          {/* Group 2 & 3: Regular Student Faculties + Staff Units */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <div className="bg-white rounded-squircle-lg p-5 border-2 border-k-border shadow-card-clean space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm font-extrabold text-k-ink flex items-center gap-2">
+                  <GraduationCap className="w-4 h-4 text-k-mint" /> นักศึกษา — คณะ / สถาบันประจำ
+                </h3>
+                <span className="text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-k-mint-soft text-k-mint-deep tabular-nums">
+                  {groupedAffiliations.studentFaculties.length}
+                </span>
+              </div>
+              <div className="space-y-2">
+                {groupedAffiliations.studentFaculties.map(renderAffiliationRow)}
+              </div>
+            </div>
+
+            <div className="bg-white rounded-squircle-lg p-5 border-2 border-k-border shadow-card-clean space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm font-extrabold text-k-ink flex items-center gap-2">
+                  <Briefcase className="w-4 h-4 text-k-blue" /> บุคลากร — คณะ / หน่วยงาน
+                </h3>
+                <span className="text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-k-blue-soft text-k-blue-deep tabular-nums">
+                  {groupedAffiliations.staffUnits.length}
+                </span>
+              </div>
+              <div className="space-y-2">
+                {groupedAffiliations.staffUnits.map(renderAffiliationRow)}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ===================================================================== */}
+      {/* TAB 1: APPOINTMENT QUEUE WORKSPACE                                    */}
+      {/* ===================================================================== */}
+      {activeTab === 'queue' && (
+        <>
+          {/* Interactive Colorful KPI Summary Cards */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+            <button
+              type="button"
+              onClick={() => setFilter('all')}
+              className={`text-left bg-white p-4 sm:p-5 rounded-squircle border-2 transition-all hover:-translate-y-0.5 ${
+                filter === 'all' ? 'border-k-ink shadow-card-clean' : 'border-k-border'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs text-k-slate font-extrabold">นัดหมายทั้งหมด</span>
+                <div className="w-9 h-9 rounded-xl bg-k-surface text-k-ink flex items-center justify-center shrink-0">
+                  <ClipboardList className="w-4 h-4" />
+                </div>
+              </div>
+              <p className="text-2xl sm:text-3xl font-extrabold text-k-ink mt-2 tabular-nums">
+                {stats.total}
+              </p>
+              <p className="text-[11px] text-k-muted mt-0.5 font-medium">รายการสะสมทั้งหมด</p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setFilter('pending')}
+              className={`text-left bg-white p-4 sm:p-5 rounded-squircle border-2 transition-all hover:-translate-y-0.5 ${
+                filter === 'pending' ? 'border-k-blue shadow-card-clean' : 'border-k-border'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs text-k-blue-deep font-extrabold">รอยืนยันคิว</span>
+                <div className="w-9 h-9 rounded-xl bg-k-blue-soft text-k-blue-deep flex items-center justify-center shrink-0">
+                  <Clock className="w-4 h-4" />
+                </div>
+              </div>
+              <p className="text-2xl sm:text-3xl font-extrabold text-k-blue mt-2 tabular-nums">
+                {stats.pending}
+              </p>
+              <p className="text-[11px] text-k-muted mt-0.5 font-medium">รอผู้ใช้ยืนยัน LINE หรือเจ้าหน้าที่กด</p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setFilter('confirmed')}
+              className={`text-left bg-white p-4 sm:p-5 rounded-squircle border-2 transition-all hover:-translate-y-0.5 ${
+                filter === 'confirmed' ? 'border-k-mint shadow-card-clean' : 'border-k-border'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs text-k-mint-deep font-extrabold">ยืนยันนัดแล้ว</span>
+                <div className="w-9 h-9 rounded-xl bg-k-mint-soft text-k-mint-deep flex items-center justify-center shrink-0">
+                  <CheckCircle2 className="w-4 h-4" />
+                </div>
+              </div>
+              <p className="text-2xl sm:text-3xl font-extrabold text-k-mint-deep mt-2 tabular-nums">
+                {stats.confirmed}
+              </p>
+              <p className="text-[11px] text-k-muted mt-0.5 font-medium">พร้อมรับคำปรึกษา ณ ศูนย์ศุภร</p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setFilter('high_risk')}
+              className={`text-left p-4 sm:p-5 rounded-squircle border-2 transition-all hover:-translate-y-0.5 ${
+                stats.highRiskActive > 0 ? 'bg-k-coral-soft' : 'bg-white'
+              } ${filter === 'high_risk' ? 'border-k-coral shadow-card-clean' : 'border-k-coral/35'}`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs text-k-coral-deep font-extrabold">เคสเร่งด่วน</span>
+                <div className="w-9 h-9 rounded-xl bg-k-coral text-white flex items-center justify-center shrink-0">
+                  <AlertTriangle className="w-4 h-4" />
+                </div>
+              </div>
+              <p className="text-2xl sm:text-3xl font-extrabold text-k-coral-deep mt-2 tabular-nums">
+                {stats.highRiskActive}
+              </p>
+              <p className="text-[11px] text-k-muted mt-0.5 font-medium">High Risk ที่ยังรอติดตาม</p>
+            </button>
+          </div>
+
+          {/* Active Schedule Sidebar + Appointment Queue */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            {/* Daily Schedule Sidebar */}
+            <div className="lg:col-span-4 space-y-4">
+              <div className="bg-white p-5 rounded-squircle-lg border-2 border-k-border shadow-card-clean space-y-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="text-sm font-extrabold text-k-ink flex items-center gap-1.5">
+                    <Calendar className="w-4 h-4 text-k-blue" /> คิวนัดหมายรายวัน
+                  </h2>
+                  <span className="text-[11px] font-bold text-k-muted">
+                    เต็มวันละ {DAILY_SLOT_CAPACITY} รอบ
+                  </span>
+                </div>
+
+                {scheduleSummary.length === 0 ? (
+                  <div className="p-4 rounded-2xl bg-k-surface text-center space-y-1">
+                    <Calendar className="w-5 h-5 text-k-muted mx-auto" />
+                    <p className="text-xs font-semibold text-k-muted">
+                      ยังไม่มีคิวนัดหมายที่เปิดอยู่
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {scheduleSummary.map(([dateLabel, info]) => {
+                      const isActiveDate = searchQuery.trim() === dateLabel;
+                      const fillPercent = Math.min(
+                        100,
+                        Math.round((info.count / DAILY_SLOT_CAPACITY) * 100)
+                      );
+                      return (
+                        <button
+                          type="button"
+                          key={dateLabel}
+                          onClick={() => setSearchQuery(isActiveDate ? '' : dateLabel)}
+                          className={`w-full text-left p-3.5 rounded-2xl border-2 text-xs transition-all space-y-2 ${
+                            isActiveDate
+                              ? 'bg-k-blue-soft border-k-blue'
+                              : 'bg-k-surface border-transparent hover:border-k-border'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-extrabold text-k-ink flex items-center gap-1.5">
+                              {dateLabel}
+                              {info.hasUrgent && (
+                                <span
+                                  title="มีเคสเร่งด่วนในวันนี้"
+                                  className="w-2 h-2 rounded-full bg-k-coral inline-block"
+                                />
+                              )}
+                            </span>
+                            <span className="px-2 py-0.5 rounded-full bg-white text-k-blue-deep font-extrabold text-[11px] tabular-nums border border-k-border">
+                              {info.count} / {DAILY_SLOT_CAPACITY} คิว
+                            </span>
+                          </div>
+
+                          <div className="h-2 w-full rounded-full bg-gray-200 overflow-hidden">
+                            <div
+                              className={`h-full rounded-full transition-all ${
+                                info.count >= DAILY_SLOT_CAPACITY ? 'bg-k-coral' : 'bg-k-blue'
+                              }`}
+                              style={{ width: `${fillPercent}%` }}
+                            />
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                <div className="pt-3 border-t border-k-border space-y-1.5 text-[11px] text-k-slate font-semibold">
+                  <div className="flex items-start gap-2">
+                    <Clock className="w-3.5 h-3.5 text-k-blue shrink-0 mt-0.5" />
+                    <span>
+                      {CLINIC_SERVICE_DAYS_LABEL} • {CLINIC_SERVICE_HOURS_LABEL}
+                    </span>
+                  </div>
+                  <div className="flex items-start gap-2">
+                    <MapPin className="w-3.5 h-3.5 text-k-mint-deep shrink-0 mt-0.5" />
+                    <a
+                      href={CLINIC_MAPS_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="hover:text-k-blue hover:underline transition-colors"
+                    >
+                      {CLINIC_LOCATION}
+                    </a>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Main Appointment Queue */}
+            <div className="lg:col-span-8 space-y-4">
+              {/* Search + Filter Controls */}
+              <div className="bg-white p-5 rounded-squircle-lg border-2 border-k-border shadow-card-clean space-y-3.5">
+                <div className="relative">
+                  <Search className="w-4 h-4 text-k-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="ค้นหารหัส BK-..., นามแฝง, สังกัด, เบอร์โทร, วันที่ หรือบันทึก..."
+                    aria-label="ค้นหารายการนัดหมาย"
+                    className="w-full pl-10 pr-10 py-2.5 rounded-2xl border-2 border-transparent bg-k-surface text-xs font-medium text-k-ink placeholder:text-k-muted focus:outline-none focus:bg-white focus:border-k-blue transition-all"
+                  />
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchQuery('')}
+                      aria-label="ล้างคำค้นหา"
+                      className="w-6 h-6 rounded-full bg-gray-200 text-k-ink hover:bg-gray-300 flex items-center justify-center absolute right-2.5 top-1/2 -translate-y-1/2 transition-colors"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap gap-1.5">
+                  {(
+                    [
+                      { id: 'all', label: 'ทั้งหมด' },
+                      { id: 'high_risk', label: 'เคสเร่งด่วน' },
+                      { id: 'pending', label: 'รอยืนยัน' },
+                      { id: 'confirmed', label: 'ยืนยันแล้ว' },
+                      { id: 'completed', label: 'เสร็จสิ้น' },
+                      { id: 'cancelled', label: 'ยกเลิก' },
+                    ] as { id: FilterType; label: string }[]
+                  ).map((tab) => {
+                    const isActive = filter === tab.id;
+                    const count = filterCounts[tab.id];
+                    const isUrgentTab = tab.id === 'high_risk' && count > 0;
+
+                    return (
+                      <button
+                        type="button"
+                        key={tab.id}
+                        onClick={() => setFilter(tab.id)}
+                        className={`px-3.5 py-1.5 rounded-full text-xs font-extrabold transition-all border inline-flex items-center gap-1.5 ${
+                          isActive
+                            ? isUrgentTab
+                              ? 'bg-k-coral text-white border-k-coral'
+                              : 'bg-k-ink text-white border-k-ink'
+                            : isUrgentTab
+                              ? 'bg-k-coral-soft text-k-coral-deep border-k-coral/35 hover:bg-k-coral hover:text-white'
+                              : 'bg-k-surface text-k-slate border-transparent hover:bg-gray-200/80'
                         }`}
                       >
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-xs font-extrabold text-k-ink bg-white border border-k-border px-2.5 py-0.5 rounded-lg tabular-nums">
-                            {appt.ref_code}
-                          </span>
-
-                          {appt.is_high_risk && (
-                            <span
-                              className={`text-[10px] font-extrabold px-2.5 py-0.5 rounded-full inline-flex items-center gap-1 ${
-                                isActiveHighRisk
-                                  ? 'bg-k-coral text-white'
-                                  : 'bg-k-coral-soft text-k-coral-deep'
-                              }`}
-                            >
-                              <AlertTriangle className="w-3 h-3" /> เคสเร่งด่วน
-                            </span>
-                          )}
-
-                          <span
-                            className={`text-[10px] font-extrabold px-2.5 py-0.5 rounded-full inline-flex items-center gap-1.5 ${meta.bg} ${meta.text}`}
-                          >
-                            <span className={`w-1.5 h-1.5 rounded-full ${meta.dot}`} />
-                            {meta.label}
-                          </span>
-
-                          {appt.line_user_id && (
-                            <span className="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-k-mint-soft text-k-mint-deep inline-flex items-center gap-1">
-                              <MessageCircle className="w-3 h-3" /> เชื่อม LINE
-                            </span>
-                          )}
-
-                          {appt.is_reminded && (
-                            <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-k-yellow-soft text-k-yellow-deep inline-flex items-center gap-1">
-                              <Bell className="w-3 h-3" /> เตือน 08:30 แล้ว
-                            </span>
-                          )}
-
-                          {evaluationsMap[appt.id] && (
-                            <span className="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-[#FFF4D2] text-[#B4730A] border border-[#F2C94C]/50 inline-flex items-center gap-1">
-                              <Star className="w-3 h-3 fill-[#F2A91B] text-[#F2A91B]" /> ประเมิน{' '}
-                              {evaluationsMap[appt.id].score}/5
-                            </span>
-                          )}
-                        </div>
-
-                        <span className="text-[10px] font-semibold text-k-muted tabular-nums">
-                          ส่งคำขอ:{' '}
-                          {new Date(appt.created_at).toLocaleString('th-TH', {
-                            dateStyle: 'short',
-                            timeStyle: 'short',
-                          })}
+                        <span>{tab.label}</span>
+                        <span
+                          className={`text-[10px] px-1.5 py-0.5 rounded-full tabular-nums leading-none ${
+                            isActive ? 'bg-white/25 text-white' : 'bg-white text-k-ink'
+                          }`}
+                        >
+                          {count}
                         </span>
-                      </div>
+                      </button>
+                    );
+                  })}
+                </div>
 
-                      {/* Card Details & Actions */}
-                      <div className="p-4 space-y-3">
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
-                          <div className="flex flex-wrap items-center gap-2 text-k-ink">
-                            <span className="inline-flex items-center gap-1.5 font-extrabold">
-                              <Calendar className="w-4 h-4 text-k-blue shrink-0" />
-                              {appt.appointment_date}
-                            </span>
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-k-surface text-k-ink font-bold">
-                              <Clock className="w-3.5 h-3.5 text-k-mint-deep shrink-0" />
-                              {appt.time_slot}
-                            </span>
-                          </div>
+                <div className="flex items-center justify-between text-xs text-k-muted pt-2 border-t border-k-border">
+                  <span>
+                    แสดง{' '}
+                    <span className="font-extrabold text-k-ink tabular-nums">
+                      {filteredAppointments.length}
+                    </span>{' '}
+                    จากทั้งหมด{' '}
+                    <span className="font-extrabold text-k-ink tabular-nums">
+                      {appointments.length}
+                    </span>{' '}
+                    รายการ
+                  </span>
 
-                          <div className="flex items-center gap-2 text-k-ink">
-                            <User className="w-4 h-4 text-k-mint-deep shrink-0" />
-                            <span>
-                              นามแฝง: <span className="font-extrabold">{appt.nickname}</span>
-                            </span>
-                          </div>
-                        </div>
+                  {hasActiveFilterOrSearch && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFilter('all');
+                        setSearchQuery('');
+                      }}
+                      className="text-k-blue-deep font-extrabold hover:underline inline-flex items-center gap-1"
+                    >
+                      <X className="w-3.5 h-3.5" /> ล้างตัวกรอง
+                    </button>
+                  )}
+                </div>
+              </div>
 
-                        {/* Contact Strip with 1-Click Copy */}
-                        <div className="flex items-center justify-between gap-2 bg-k-surface px-3.5 py-2.5 rounded-2xl border border-k-border text-xs">
-                          <div className="flex items-center gap-2 text-k-ink min-w-0">
-                            <Phone className="w-3.5 h-3.5 text-k-blue shrink-0" />
-                            <span className="truncate font-semibold">ติดต่อ: {appt.contact}</span>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => handleCopyContact(appt.id, appt.contact)}
-                            className={`text-[11px] font-extrabold px-2.5 py-1 rounded-full flex items-center gap-1 shrink-0 transition-colors ${
-                              copiedId === appt.id
-                                ? 'bg-k-mint text-white'
-                                : 'bg-white text-k-ink border border-k-border hover:border-k-ink/40'
+              {/* Appointments List */}
+              {loadingData ? (
+                <div className="bg-white rounded-squircle-lg p-12 flex flex-col items-center justify-center gap-2.5 border-2 border-k-border">
+                  <Loader2 className="w-6 h-6 animate-spin text-k-blue" />
+                  <span className="text-xs font-bold text-k-muted">กำลังโหลดรายการนัดหมาย...</span>
+                </div>
+              ) : appointments.length === 0 ? (
+                <div className="bg-white rounded-squircle-lg p-10 text-center border-2 border-k-border space-y-3">
+                  <div className="flex justify-center">
+                    <Mascot color="mint" size={84} />
+                  </div>
+                  <div className="space-y-1">
+                    <p className="text-sm font-extrabold text-k-ink">ยังไม่มีรายการนัดหมายในระบบ</p>
+                    <p className="text-xs text-k-muted">
+                      เมื่อนักศึกษาหรือบุคลากรส่งคำขอนัดหมาย รายการจะแสดงที่นี่ทันที
+                    </p>
+                  </div>
+                  <Button variant="outline" size="sm" onClick={() => fetchAppointments(false)}>
+                    <RefreshCw className="w-3.5 h-3.5" /> รีเฟรชข้อมูล
+                  </Button>
+                </div>
+              ) : filteredAppointments.length === 0 ? (
+                <div className="bg-white rounded-squircle-lg p-10 text-center border-2 border-k-border space-y-3">
+                  <div className="w-12 h-12 rounded-2xl bg-k-surface text-k-muted mx-auto flex items-center justify-center">
+                    <Search className="w-5 h-5" />
+                  </div>
+                  <div className="space-y-1">
+                    <p className="text-sm font-extrabold text-k-ink">ไม่พบรายการที่ตรงกับเงื่อนไข</p>
+                    <p className="text-xs text-k-muted">
+                      ลองเปลี่ยนแถบสถานะหรือล้างคำค้นหาเพื่อดูรายการทั้งหมด
+                    </p>
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setFilter('all');
+                      setSearchQuery('');
+                    }}
+                  >
+                    แสดงนัดหมายทั้งหมด
+                  </Button>
+                </div>
+              ) : (
+                <div className="space-y-3.5">
+                  {filteredAppointments.map((appt) => {
+                    const meta = statusMeta[appt.status] || statusMeta.pending;
+                    const isUpdating = updatingId === appt.id;
+                    const isActiveHighRisk =
+                      appt.is_high_risk &&
+                      appt.status !== 'completed' &&
+                      appt.status !== 'cancelled';
+                    const isConfirmingDelete = confirmDeleteId === appt.id;
+                    const confirmedTimeStr = formatShortTime(appt.confirmed_at);
+
+                    return (
+                      <article
+                        key={appt.id}
+                        className={`bg-white rounded-squircle border-2 shadow-card-clean overflow-hidden flex transition-all ${
+                          isActiveHighRisk ? 'border-k-coral' : 'border-k-border'
+                        }`}
+                      >
+                        {/* Left Priority / Status Bar */}
+                        <div
+                          className={`w-2 shrink-0 ${isActiveHighRisk ? 'bg-k-coral' : meta.bar}`}
+                        />
+
+                        <div className="flex-1 min-w-0">
+                          {/* Card Top Row */}
+                          <div
+                            className={`px-4 py-3 flex flex-wrap items-center justify-between gap-2 border-b ${
+                              isActiveHighRisk
+                                ? 'bg-k-coral-soft border-k-coral/25'
+                                : 'border-k-border'
                             }`}
                           >
-                            {copiedId === appt.id ? (
-                              <>
-                                <Check className="w-3.5 h-3.5" /> คัดลอกแล้ว
-                              </>
-                            ) : (
-                              <>
-                                <Copy className="w-3.5 h-3.5" /> คัดลอก
-                              </>
-                            )}
-                          </button>
-                        </div>
-
-                        {appt.note && (
-                          <div className="text-xs text-k-slate bg-k-yellow-soft/60 p-3 rounded-2xl border border-k-yellow/35 leading-relaxed flex items-start gap-2">
-                            <MessageSquareText className="w-4 h-4 text-k-yellow-deep shrink-0 mt-0.5" />
-                            <div>
-                              <span className="font-extrabold text-k-ink">ข้อความเบื้องต้น: </span>
-                              <span className="font-medium whitespace-pre-line">{appt.note}</span>
-                            </div>
-                          </div>
-                        )}
-
-                        {/* Confidential Staff Clinical Visit Note (PDPA Staff-Only) */}
-                        {visitNotesMap[appt.id] && (
-                          <div className="text-xs text-k-ink bg-k-blue-soft/60 p-3 rounded-2xl border border-k-blue/30 leading-relaxed space-y-1">
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="font-extrabold text-k-blue-deep inline-flex items-center gap-1.5">
-                                <FileText className="w-3.5 h-3.5" /> บันทึกการตรวจ (ความลับเฉพาะเจ้าหน้าที่)
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="text-xs font-extrabold text-k-ink bg-white border border-k-border px-2.5 py-0.5 rounded-lg tabular-nums">
+                                {appt.ref_code}
                               </span>
-                              {visitNotesMap[appt.id].next_appointment_summary && (
-                                <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-white text-k-blue-deep border border-k-blue/30">
-                                  นัดต่อ: {visitNotesMap[appt.id].next_appointment_summary}
+
+                              {appt.is_high_risk && (
+                                <span
+                                  className={`text-[10px] font-extrabold px-2.5 py-0.5 rounded-full inline-flex items-center gap-1 ${
+                                    isActiveHighRisk
+                                      ? 'bg-k-coral text-white'
+                                      : 'bg-k-coral-soft text-k-coral-deep'
+                                  }`}
+                                >
+                                  <AlertTriangle className="w-3 h-3" /> เคสเร่งด่วน
+                                </span>
+                              )}
+
+                              <span
+                                className={`text-[10px] font-extrabold px-2.5 py-0.5 rounded-full inline-flex items-center gap-1.5 ${meta.bg} ${meta.text}`}
+                              >
+                                <span className={`w-1.5 h-1.5 rounded-full ${meta.dot}`} />
+                                {meta.label}
+                              </span>
+
+                              {appt.confirmed_via === 'line' &&
+                                (appt.status === 'confirmed' || appt.status === 'completed') && (
+                                  <span className="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-[#06C755] text-white inline-flex items-center gap-1 shadow-2xs">
+                                    <CheckCircle2 className="w-3 h-3" />
+                                    ยืนยันผ่าน LINE{confirmedTimeStr ? ` (${confirmedTimeStr} น.)` : ''}
+                                  </span>
+                                )}
+
+                              {appt.line_user_id && appt.confirmed_via !== 'line' && (
+                                <span className="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-k-mint-soft text-k-mint-deep inline-flex items-center gap-1">
+                                  <MessageCircle className="w-3 h-3" /> เชื่อม LINE
+                                </span>
+                              )}
+
+                              {appt.is_reminded && (
+                                <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-k-yellow-soft text-k-yellow-deep inline-flex items-center gap-1">
+                                  <Bell className="w-3 h-3" /> เตือน 08:30 แล้ว
+                                </span>
+                              )}
+
+                              {evaluationsMap[appt.id] && (
+                                <span className="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-[#FFF4D2] text-[#B4730A] border border-[#F2C94C]/50 inline-flex items-center gap-1">
+                                  <Star className="w-3 h-3 fill-[#F2A91B] text-[#F2A91B]" /> ประเมิน{' '}
+                                  {evaluationsMap[appt.id].score}/5
                                 </span>
                               )}
                             </div>
-                            <p className="text-k-slate font-medium whitespace-pre-line">
-                              {visitNotesMap[appt.id].note_detail}
-                            </p>
+
+                            <span className="text-[10px] font-semibold text-k-muted tabular-nums">
+                              ส่งคำขอ:{' '}
+                              {new Date(appt.created_at).toLocaleString('th-TH', {
+                                dateStyle: 'short',
+                                timeStyle: 'short',
+                              })}
+                            </span>
                           </div>
-                        )}
 
-                        {/* Action Buttons */}
-                        <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-k-border">
-                          {appt.status === 'pending' && (
-                            <>
-                              {appt.line_user_id && (
-                                <Button
-                                  variant="outline"
-                                  size="sm"
-                                  disabled={isUpdating}
-                                  onClick={() => handleSendLineReminder(appt)}
-                                  className="text-k-yellow-deep border-k-yellow/50 hover:bg-k-yellow-soft"
+                          {/* Card Details & Actions */}
+                          <div className="p-4 space-y-3">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                              <div className="flex flex-wrap items-center gap-2 text-k-ink">
+                                <span className="inline-flex items-center gap-1.5 font-extrabold">
+                                  <Calendar className="w-4 h-4 text-k-blue shrink-0" />
+                                  {appt.appointment_date}
+                                </span>
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-k-surface text-k-ink font-bold">
+                                  <Clock className="w-3.5 h-3.5 text-k-mint-deep shrink-0" />
+                                  {appt.time_slot}
+                                </span>
+                              </div>
+
+                              <div className="flex flex-wrap items-center gap-2 text-k-ink">
+                                <User className="w-4 h-4 text-k-mint-deep shrink-0" />
+                                <span>
+                                  นามแฝง: <span className="font-extrabold">{appt.nickname}</span>
+                                </span>
+                                <span
+                                  className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full ${
+                                    appt.user_role === 'staff'
+                                      ? 'bg-k-blue-soft text-k-blue-deep'
+                                      : 'bg-k-mint-soft text-k-mint-deep'
+                                  }`}
                                 >
-                                  <Bell className="w-3.5 h-3.5" /> ส่งเตือน 08:30 (LINE)
-                                </Button>
-                              )}
-                              <Button
-                                variant="primary"
-                                size="sm"
-                                disabled={isUpdating}
-                                onClick={() => handleUpdateStatus(appt.id, 'confirmed')}
-                              >
-                                {isUpdating ? (
-                                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                                ) : (
-                                  <CheckCircle2 className="w-3.5 h-3.5" />
-                                )}{' '}
-                                ยืนยันนัด
-                              </Button>
-                              <Button
-                                variant="blue"
-                                size="sm"
-                                disabled={isUpdating}
-                                onClick={() => openCompleteVisitModal(appt)}
-                              >
-                                <FileText className="w-3.5 h-3.5" /> บันทึกและจบการตรวจ
-                              </Button>
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                disabled={isUpdating}
-                                onClick={() => handleUpdateStatus(appt.id, 'cancelled')}
-                                className="text-k-coral-deep border-k-coral/35 hover:bg-k-coral-soft"
-                              >
-                                <XCircle className="w-3.5 h-3.5" /> ยกเลิกคิว
-                              </Button>
-                            </>
-                          )}
+                                  {appt.user_role === 'staff' ? 'บุคลากร' : 'นักศึกษา'}
+                                </span>
+                              </div>
+                            </div>
 
-                          {appt.status === 'confirmed' && (
-                            <>
-                              <Button
-                                variant="blue"
-                                size="sm"
-                                disabled={isUpdating}
-                                onClick={() => openCompleteVisitModal(appt)}
-                              >
-                                {isUpdating ? (
-                                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            {appt.affiliation && (
+                              <div className="flex flex-wrap items-center gap-2 text-xs text-k-slate bg-k-cream/75 px-3 py-2 rounded-xl border border-k-border">
+                                {appt.user_role === 'staff' ? (
+                                  <Briefcase className="w-3.5 h-3.5 text-k-blue shrink-0" />
                                 ) : (
-                                  <CheckCircle2 className="w-3.5 h-3.5" />
-                                )}{' '}
-                                บันทึกและจบการตรวจ
-                              </Button>
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                disabled={isUpdating}
-                                onClick={() => handleUpdateStatus(appt.id, 'cancelled')}
-                                className="text-k-coral-deep border-k-coral/35 hover:bg-k-coral-soft"
-                              >
-                                <XCircle className="w-3.5 h-3.5" /> ยกเลิกคิว
-                              </Button>
-                            </>
-                          )}
+                                  <GraduationCap className="w-3.5 h-3.5 text-k-mint-deep shrink-0" />
+                                )}
+                                <span className="font-bold text-k-ink">
+                                  {appt.affiliation}
+                                  {appt.year_level ? ` (${appt.year_level})` : ''}
+                                </span>
+                                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white border border-k-border text-k-slate">
+                                  {appt.preferred_language === 'en' ? 'English' : 'ภาษาไทย'}
+                                </span>
+                              </div>
+                            )}
 
-                          {(appt.status === 'completed' || appt.status === 'cancelled') && (
-                            <>
-                              {isConfirmingDelete ? (
-                                <div className="flex flex-wrap items-center gap-2 bg-k-coral-soft border border-k-coral/35 px-3 py-1.5 rounded-full">
-                                  <span className="text-[11px] font-extrabold text-k-coral-deep flex items-center gap-1">
-                                    <AlertTriangle className="w-3.5 h-3.5 shrink-0" /> ยืนยันลบถาวร?
+                            {/* Contact Strip with 1-Click Copy */}
+                            <div className="flex items-center justify-between gap-2 bg-k-surface px-3.5 py-2.5 rounded-2xl border border-k-border text-xs">
+                              <div className="flex items-center gap-2 text-k-ink min-w-0">
+                                <Phone className="w-3.5 h-3.5 text-k-blue shrink-0" />
+                                <span className="truncate font-semibold">ติดต่อ: {appt.contact}</span>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => handleCopyContact(appt.id, appt.contact)}
+                                className={`text-[11px] font-extrabold px-2.5 py-1 rounded-full flex items-center gap-1 shrink-0 transition-colors ${
+                                  copiedId === appt.id
+                                    ? 'bg-k-mint text-white'
+                                    : 'bg-white text-k-ink border border-k-border hover:border-k-ink/40'
+                                }`}
+                              >
+                                {copiedId === appt.id ? (
+                                  <>
+                                    <Check className="w-3.5 h-3.5" /> คัดลอกแล้ว
+                                  </>
+                                ) : (
+                                  <>
+                                    <Copy className="w-3.5 h-3.5" /> คัดลอก
+                                  </>
+                                )}
+                              </button>
+                            </div>
+
+                            {appt.note && (
+                              <div className="text-xs text-k-slate bg-k-yellow-soft/60 p-3 rounded-2xl border border-k-yellow/35 leading-relaxed flex items-start gap-2">
+                                <MessageSquareText className="w-4 h-4 text-k-yellow-deep shrink-0 mt-0.5" />
+                                <div>
+                                  <span className="font-extrabold text-k-ink">ข้อความเบื้องต้น: </span>
+                                  <span className="font-medium whitespace-pre-line">{appt.note}</span>
+                                </div>
+                              </div>
+                            )}
+
+                            {/* Confidential Staff Clinical Visit Note (PDPA Staff-Only) */}
+                            {visitNotesMap[appt.id] && (
+                              <div className="text-xs text-k-ink bg-k-blue-soft/60 p-3 rounded-2xl border border-k-blue/30 leading-relaxed space-y-1">
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="font-extrabold text-k-blue-deep inline-flex items-center gap-1.5">
+                                    <FileText className="w-3.5 h-3.5" /> บันทึกการตรวจ (ความลับเฉพาะเจ้าหน้าที่)
                                   </span>
+                                  {visitNotesMap[appt.id].next_appointment_summary && (
+                                    <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-white text-k-blue-deep border border-k-blue/30">
+                                      นัดต่อ: {visitNotesMap[appt.id].next_appointment_summary}
+                                    </span>
+                                  )}
+                                </div>
+                                <p className="text-k-slate font-medium whitespace-pre-line">
+                                  {visitNotesMap[appt.id].note_detail}
+                                </p>
+                              </div>
+                            )}
+
+                            {/* Action Buttons */}
+                            <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-k-border">
+                              {appt.status === 'pending' && (
+                                <>
+                                  {appt.line_user_id && (
+                                    <Button
+                                      variant="outline"
+                                      size="sm"
+                                      disabled={isUpdating}
+                                      onClick={() => handleSendLineReminder(appt)}
+                                      className="text-k-yellow-deep border-k-yellow/50 hover:bg-k-yellow-soft"
+                                    >
+                                      <Bell className="w-3.5 h-3.5" /> ส่งเตือน 08:30 (LINE)
+                                    </Button>
+                                  )}
                                   <Button
-                                    variant="coral"
+                                    variant="primary"
                                     size="sm"
                                     disabled={isUpdating}
-                                    onClick={() => handleDelete(appt.id)}
+                                    onClick={() => handleUpdateStatus(appt.id, 'confirmed')}
                                   >
                                     {isUpdating ? (
                                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
                                     ) : (
-                                      <Trash2 className="w-3.5 h-3.5" />
+                                      <CheckCircle2 className="w-3.5 h-3.5" />
                                     )}{' '}
-                                    ยืนยันลบ
+                                    ยืนยันนัด
                                   </Button>
                                   <Button
-                                    variant="ghost"
+                                    variant="blue"
                                     size="sm"
                                     disabled={isUpdating}
-                                    onClick={() => setConfirmDeleteId(null)}
+                                    onClick={() => openCompleteVisitModal(appt)}
                                   >
-                                    ยกเลิก
+                                    <FileText className="w-3.5 h-3.5" /> บันทึกและจบการตรวจ
                                   </Button>
-                                </div>
-                              ) : (
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  disabled={isUpdating}
-                                  onClick={() => setConfirmDeleteId(appt.id)}
-                                  className="text-k-muted hover:text-k-coral-deep hover:bg-k-coral-soft"
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" /> ลบรายการ
-                                </Button>
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    disabled={isUpdating}
+                                    onClick={() => handleUpdateStatus(appt.id, 'cancelled')}
+                                    className="text-k-coral-deep border-k-coral/35 hover:bg-k-coral-soft"
+                                  >
+                                    <XCircle className="w-3.5 h-3.5" /> ยกเลิกคิว
+                                  </Button>
+                                </>
                               )}
-                            </>
-                          )}
+
+                              {appt.status === 'confirmed' && (
+                                <>
+                                  <Button
+                                    variant="blue"
+                                    size="sm"
+                                    disabled={isUpdating}
+                                    onClick={() => openCompleteVisitModal(appt)}
+                                  >
+                                    {isUpdating ? (
+                                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                    ) : (
+                                      <CheckCircle2 className="w-3.5 h-3.5" />
+                                    )}{' '}
+                                    บันทึกและจบการตรวจ
+                                  </Button>
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    disabled={isUpdating}
+                                    onClick={() => handleUpdateStatus(appt.id, 'cancelled')}
+                                    className="text-k-coral-deep border-k-coral/35 hover:bg-k-coral-soft"
+                                  >
+                                    <XCircle className="w-3.5 h-3.5" /> ยกเลิกคิว
+                                  </Button>
+                                </>
+                              )}
+
+                              {(appt.status === 'completed' || appt.status === 'cancelled') && (
+                                <>
+                                  {isConfirmingDelete ? (
+                                    <div className="flex flex-wrap items-center gap-2 bg-k-coral-soft border border-k-coral/35 px-3 py-1.5 rounded-full">
+                                      <span className="text-[11px] font-extrabold text-k-coral-deep flex items-center gap-1">
+                                        <AlertTriangle className="w-3.5 h-3.5 shrink-0" /> ยืนยันลบถาวร?
+                                      </span>
+                                      <Button
+                                        variant="coral"
+                                        size="sm"
+                                        disabled={isUpdating}
+                                        onClick={() => handleDelete(appt.id)}
+                                      >
+                                        {isUpdating ? (
+                                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                        ) : (
+                                          <Trash2 className="w-3.5 h-3.5" />
+                                        )}{' '}
+                                        ยืนยันลบ
+                                      </Button>
+                                      <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        disabled={isUpdating}
+                                        onClick={() => setConfirmDeleteId(null)}
+                                      >
+                                        ยกเลิก
+                                      </Button>
+                                    </div>
+                                  ) : (
+                                    <Button
+                                      variant="ghost"
+                                      size="sm"
+                                      disabled={isUpdating}
+                                      onClick={() => setConfirmDeleteId(appt.id)}
+                                      className="text-k-muted hover:text-k-coral-deep hover:bg-k-coral-soft"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" /> ลบรายการ
+                                    </Button>
+                                  )}
+                                </>
+                              )}
+                            </div>
+                          </div>
                         </div>
-                      </div>
-                    </div>
-                  </article>
-                );
-              })}
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
             </div>
-          )}
-        </div>
-      </div>
+          </div>
+        </>
+      )}
+
       {/* Flow 3: Post-Visit Completion & Follow-Up Booking Modal */}
       {completingAppt && (
         <div
@@ -1595,7 +2343,7 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
               />
             </div>
 
-            {/* Section 2: Optional Next Follow-Up Appointment */}
+            {/* Section 2: Optional Next Follow-Up Appointment (Mon-Wed ONLY) */}
             <div className="rounded-2xl bg-k-cream/85 border-2 border-k-border p-4 space-y-3.5">
               <label className="flex items-center justify-between gap-3 cursor-pointer select-none">
                 <div className="flex items-center gap-2">
@@ -1624,7 +2372,7 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
                       htmlFor="next-appt-date"
                       className="text-xs font-extrabold text-k-ink block mb-1.5"
                     >
-                      เลือกวันที่นัดครั้งถัดไป ({formatIsoToThaiDisplay(nextApptIso)})
+                      เลือกวันที่นัดครั้งถัดไป ({formatIsoToThaiDisplay(nextApptIso)}) — {CLINIC_SERVICE_DAYS_LABEL}
                     </label>
                     <input
                       id="next-appt-date"
@@ -1633,16 +2381,25 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
                       min={new Date().toISOString().slice(0, 10)}
                       onChange={(e) => setNextApptIso(e.target.value)}
                       required
-                      className="w-full px-3.5 py-2.5 rounded-xl border-2 border-k-border bg-white text-xs font-bold text-k-ink focus:border-k-blue focus:outline-none"
+                      className={`w-full px-3.5 py-2.5 rounded-xl border-2 bg-white text-xs font-bold text-k-ink focus:outline-none ${
+                        isNextApptValidDay
+                          ? 'border-k-border focus:border-k-blue'
+                          : 'border-k-coral focus:border-k-coral'
+                      }`}
                     />
+                    {!isNextApptValidDay && (
+                      <p className="text-[11px] text-k-coral-deep font-bold mt-1 flex items-center gap-1">
+                        <AlertTriangle className="w-3.5 h-3.5 shrink-0" /> ศูนย์ศุภรเปิดเฉพาะวันจันทร์ / อังคาร / พุธ เท่านั้นครับ
+                      </p>
+                    )}
                   </div>
 
                   <div>
                     <span className="text-xs font-extrabold text-k-ink block mb-1.5">
-                      เลือกช่วงเวลานัดต่อ
+                      เลือกช่วงเวลานัดต่อ ({CLINIC_SERVICE_HOURS_LABEL})
                     </span>
                     <div className="grid grid-cols-2 gap-2">
-                      {FOLLOWUP_SLOTS.map((slot) => {
+                      {ALL_SERVICE_SLOTS.map((slot) => {
                         const selected = nextApptSlot === slot;
                         return (
                           <button
@@ -1696,7 +2453,7 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
                 variant="primary"
                 size="md"
                 fullWidth
-                disabled={submittingVisit}
+                disabled={submittingVisit || !isNextApptValidDay}
               >
                 {submittingVisit ? (
                   <>

@@ -50,7 +50,7 @@ export function Header({ currentTab, onSelectTab }: HeaderProps) {
               NMU<span className="text-k-mint">-Smile</span>
             </span>
             <span className="hidden sm:block text-[10px] font-semibold text-k-muted">
-              ศูนย์ศุภระ ม.นวมินทราธิราช
+              ศูนย์ศุภร ม.นวมินทราธิราช
             </span>
           </div>
         </button>

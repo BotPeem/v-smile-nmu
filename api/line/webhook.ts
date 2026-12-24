@@ -1,4 +1,5 @@
 import { metric } from '@vercel/functions';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   getSupabaseAdmin,
   getSupabaseServiceKey,
@@ -12,7 +13,12 @@ import {
   resolvePublicBaseUrl,
   verifyLineSignature,
 } from '../_lib/lineClient.js';
-import { buildCompactStatusFlex } from '../_lib/lineFlex.js';
+import {
+  buildCancelledReplyFlex,
+  buildCompactStatusFlex,
+  buildConfirmedReplyFlex,
+  buildRatedReplyFlex,
+} from '../_lib/lineFlex.js';
 
 interface LineWebhookEvent {
   type: string;
@@ -31,15 +37,60 @@ interface LineWebhookPayload {
 }
 
 /**
+ * Updates an appointment row and VERIFIES via `.select('id, status')` that a row was genuinely modified.
+ * Automatically falls back to base columns if the latest SQL migration columns (`confirmed_via`, etc.)
+ * have not been added yet, so LINE -> Admin synchronization never fails silently.
+ */
+async function verifiedAppointmentUpdate(
+  supabase: SupabaseClient,
+  bookingId: string,
+  primaryPatch: Record<string, unknown>,
+  fallbackPatch: Record<string, unknown>
+): Promise<{ ok: boolean; error?: string; row?: Record<string, unknown> | null }> {
+  let { data, error } = await supabase
+    .from('appointments')
+    .update(primaryPatch)
+    .eq('id', bookingId)
+    .select('id, status')
+    .maybeSingle();
+
+  if (error && error.message.toLowerCase().includes('column')) {
+    const retry = await supabase
+      .from('appointments')
+      .update(fallbackPatch)
+      .eq('id', bookingId)
+      .select('id, status')
+      .maybeSingle();
+    data = retry.data;
+    error = retry.error;
+  }
+
+  if (error) {
+    return { ok: false, error: error.message, row: null };
+  }
+  if (!data || !data.id) {
+    return {
+      ok: false,
+      error:
+        'Update matched 0 rows (verify SUPABASE_SERVICE_ROLE_KEY uses Secret/Service-Role key, not Publishable key)',
+      row: null,
+    };
+  }
+  return { ok: true, row: data as Record<string, unknown> };
+}
+
+/**
  * GET /api/line/webhook — Health & safe env-readiness check (no secrets exposed).
  */
 export async function GET(request: Request): Promise<Response> {
+  const serviceKey = getSupabaseServiceKey();
   return Response.json({
     ok: true,
     service: 'nmu-smile-line-webhook',
     config: {
       hasSupabaseUrl: Boolean(getSupabaseUrl()),
-      hasSupabaseServiceKey: Boolean(getSupabaseServiceKey()),
+      hasSupabaseServiceKey: Boolean(serviceKey),
+      usesPublishableKeyByMistake: Boolean(serviceKey && serviceKey.startsWith('sb_publishable_')),
       hasLineAccessToken: Boolean(getLineChannelAccessToken()),
       hasLineChannelSecret: Boolean(getLineChannelSecret()),
       publicAppUrl: resolvePublicBaseUrl(request),
@@ -68,6 +119,7 @@ export async function POST(request: Request): Promise<Response> {
     const payload = JSON.parse(rawBody || '{}') as LineWebhookPayload;
     const events = Array.isArray(payload.events) ? payload.events : [];
     const liffBaseUrl = resolveLiffBaseUrl(request);
+    const assetBaseUrl = resolvePublicBaseUrl(request);
 
     if (events.length === 0) {
       return Response.json({ ok: true });
@@ -87,8 +139,9 @@ export async function POST(request: Request): Promise<Response> {
             badgeBg: '#E6FAF3',
             badgeColor: '#118C62',
             title: 'สวัสดีครับ น้องฟุกุยินดีที่ได้ดูแลใจคุณนะ',
-            body: 'คุณสามารถเช็กสุขภาพใจแบบไม่ระบุตัวตน ฝึกหายใจในมุมพักใจ หรือจองคิวศูนย์ศุภระได้จากปุ่มด้านล่าง พร้อมรับแจ้งเตือนนัดหมายในแชทนี้ได้เลยครับ',
-            altText: 'ยินดีต้อนรับสู่ NMU-Smile ศูนย์ศุภระ ม.นวมินทราธิราช',
+            body: 'คุณสามารถเช็กสุขภาพใจแบบไม่ระบุตัวตน ฝึกหายใจในมุมพักใจ หรือจองคิวศูนย์ศุภรได้จากเมนูด้านล่าง พร้อมรับแจ้งเตือนนัดหมายในแชทนี้ได้เลยครับ',
+            altText: 'ยินดีต้อนรับสู่ NMU-Smile ศูนย์ศุภร ม.นวมินทราธิราช',
+            heroImageUrl: `${assetBaseUrl}/images/line/card-reply-confirmed.jpg`,
             ctaLabel: 'เปิดแอป NMU-Smile',
             ctaUri: liffBaseUrl,
           }),
@@ -114,6 +167,7 @@ export async function POST(request: Request): Promise<Response> {
         .single();
 
       if (fetchErr || !appt) {
+        console.error('[line/webhook] Appointment not found:', bookingId, fetchErr?.message);
         await replyLineMessages(replyToken, [
           buildCompactStatusFlex({
             badge: 'ไม่พบข้อมูลนัดหมาย',
@@ -130,21 +184,37 @@ export async function POST(request: Request): Promise<Response> {
         continue;
       }
 
-      // ---- ACTION 1: CONFIRM APPOINTMENT ----
-      if (action === 'confirm') {
-        if (appt.status !== 'pending') {
-          const alreadyMsg =
-            appt.status === 'confirmed'
-              ? `นัดหมายรหัส ${appt.ref_code} ได้รับการยืนยันไว้เรียบร้อยแล้วครับ แล้วพบกันเวลา ${appt.time_slot} น. นะครับ`
-              : 'ระบบได้บันทึกสถานะของรายการนัดหมายนี้ไว้เรียบร้อยแล้วครับ';
+      const bookingSummary = {
+        id: String(appt.id),
+        refCode: String(appt.ref_code || ''),
+        appointmentDate: String(appt.appointment_date || ''),
+        timeSlot: String(appt.time_slot || ''),
+        nickname: String(appt.nickname || ''),
+        affiliation: appt.affiliation || '',
+        yearLevel: appt.year_level || '',
+        preferredLanguage: appt.preferred_language || 'th',
+      };
 
+      const normalizedStatus = String(appt.status || '').trim().toLowerCase();
+
+      // ---- ACTION 1: CONFIRM APPOINTMENT (08:30 Reminder Card) ----
+      if (action === 'confirm') {
+        if (normalizedStatus === 'confirmed') {
+          await replyLineMessages(replyToken, [
+            buildConfirmedReplyFlex(bookingSummary, assetBaseUrl, true),
+          ]);
+          metric('line.webhook.postback', 1, { action: 'confirm', outcome: 'idempotent' });
+          continue;
+        }
+
+        if (normalizedStatus !== 'pending' && normalizedStatus !== 'rescheduled') {
           await replyLineMessages(replyToken, [
             buildCompactStatusFlex({
-              badge: 'บันทึกแล้ว',
+              badge: 'บันทึกสถานะแล้ว',
               badgeBg: '#FAF3E3',
               badgeColor: '#5A6170',
               title: 'รายการนี้ถูกดำเนินการไปแล้วครับ',
-              body: alreadyMsg,
+              body: `ระบบได้บันทึกสถานะปัจจุบันของนัดหมายรหัส ${bookingSummary.refCode} ไว้เรียบร้อยแล้วครับ`,
               altText: 'NMU-Smile: ระบบบันทึกสถานะรายการนี้ไว้แล้ว',
             }),
           ]);
@@ -152,70 +222,107 @@ export async function POST(request: Request): Promise<Response> {
           continue;
         }
 
-        const { error: updErr } = await supabase
-          .from('appointments')
-          .update({ status: 'confirmed' })
-          .eq('id', bookingId);
+        const nowIso = new Date().toISOString();
+        const upd = await verifiedAppointmentUpdate(
+          supabase,
+          bookingId,
+          {
+            status: 'confirmed',
+            confirmed_via: 'line',
+            confirmed_at: nowIso,
+            ...(lineUserId && !appt.line_user_id ? { line_user_id: lineUserId } : {}),
+          },
+          {
+            status: 'confirmed',
+          }
+        );
 
-        if (updErr) {
-          console.error('[line/webhook] Confirm update failed:', updErr);
+        if (!upd.ok) {
+          console.error('[line/webhook] Confirm sync failed for', bookingId, upd.error);
           metric('line.webhook.postback', 1, { action: 'confirm', outcome: 'db_error' });
+          await replyLineMessages(replyToken, [
+            buildCompactStatusFlex({
+              badge: 'ระบบขัดข้องชั่วคราว',
+              badgeBg: '#FFE8EE',
+              badgeColor: '#D94662',
+              title: 'ไม่สามารถอัปเดตสถานะในระบบได้ชั่วคราวครับ',
+              body: 'กรุณาลองกดปุ่มยืนยันนัดใหม่อีกครั้ง หรือโทรแจ้งศูนย์ศุภรที่ 063-946-7477 / 063-946-7988 ได้เลยครับ',
+              altText: 'NMU-Smile: ไม่สามารถอัปเดตสถานะได้ชั่วคราว',
+            }),
+          ]);
           continue;
         }
 
+        console.log(
+          `[line/webhook] Synced LINE confirm -> Admin DB for ${bookingSummary.refCode} (${bookingId})`
+        );
         await replyLineMessages(replyToken, [
-          buildCompactStatusFlex({
-            badge: 'ยืนยันนัดหมายแล้ว',
-            badgeBg: '#E6FAF3',
-            badgeColor: '#118C62',
-            title: 'ยืนยันนัดหมายเรียบร้อยครับ!',
-            body: `แล้วพบกันวันนี้เวลา ${appt.time_slot} น. ณ ศูนย์ศุภระ ชั้น B3 อาคารทีปังกรรัศมีโชติ นะครับ (รหัสอ้างอิง ${appt.ref_code})`,
-            altText: 'NMU-Smile: ยืนยันนัดหมายเรียบร้อยครับ',
-          }),
+          buildConfirmedReplyFlex(bookingSummary, assetBaseUrl, false),
         ]);
         metric('line.webhook.postback', 1, { action: 'confirm', outcome: 'success' });
         continue;
       }
 
-      // ---- ACTION 2: CANCEL APPOINTMENT ----
+      // ---- ACTION 2: CANCEL APPOINTMENT (08:30 Reminder Card) ----
       if (action === 'cancel') {
-        if (appt.status === 'cancelled' || appt.status === 'completed') {
+        if (normalizedStatus === 'cancelled') {
+          await replyLineMessages(replyToken, [
+            buildCancelledReplyFlex(bookingSummary, assetBaseUrl, liffBaseUrl),
+          ]);
+          metric('line.webhook.postback', 1, { action: 'cancel', outcome: 'idempotent' });
+          continue;
+        }
+
+        if (normalizedStatus === 'completed') {
           await replyLineMessages(replyToken, [
             buildCompactStatusFlex({
-              badge: 'บันทึกแล้ว',
+              badge: 'เสร็จสิ้นแล้ว',
               badgeBg: '#FAF3E3',
               badgeColor: '#5A6170',
-              title: 'รายการนี้ถูกดำเนินการไปแล้วครับ',
-              body: 'ระบบได้บันทึกข้อมูลของรายการนัดหมายนี้ไว้เรียบร้อยแล้วครับ',
-              altText: 'NMU-Smile: ระบบบันทึกข้อมูลรายการนี้ไว้แล้ว',
+              title: 'นัดหมายนี้เสร็จสิ้นการรับบริการแล้วครับ',
+              body: 'รายการนี้ถูกบันทึกว่าเสร็จสิ้นแล้ว จึงไม่สามารถยกเลิกย้อนหลังได้ครับ',
+              altText: 'NMU-Smile: นัดหมายนี้เสร็จสิ้นการรับบริการแล้ว',
             }),
           ]);
           metric('line.webhook.postback', 1, { action: 'cancel', outcome: 'idempotent' });
           continue;
         }
 
-        const { error: cancelErr } = await supabase
-          .from('appointments')
-          .update({ status: 'cancelled' })
-          .eq('id', bookingId);
+        const nowIso = new Date().toISOString();
+        const cancelUpd = await verifiedAppointmentUpdate(
+          supabase,
+          bookingId,
+          {
+            status: 'cancelled',
+            cancelled_via: 'line',
+            cancelled_at: nowIso,
+          },
+          {
+            status: 'cancelled',
+          }
+        );
 
-        if (cancelErr) {
-          console.error('[line/webhook] Cancel update failed:', cancelErr);
+        if (!cancelUpd.ok) {
+          console.error('[line/webhook] Cancel sync failed for', bookingId, cancelUpd.error);
           metric('line.webhook.postback', 1, { action: 'cancel', outcome: 'db_error' });
+          await replyLineMessages(replyToken, [
+            buildCompactStatusFlex({
+              badge: 'ระบบขัดข้องชั่วคราว',
+              badgeBg: '#FFE8EE',
+              badgeColor: '#D94662',
+              title: 'ไม่สามารถยกเลิกนัดในระบบได้ชั่วคราวครับ',
+              body: 'กรุณาลองกดใหม่อีกครั้ง หรือโทรแจ้งศูนย์ศุภรที่ 063-946-7477 / 063-946-7988 ได้เลยครับ',
+              altText: 'NMU-Smile: ไม่สามารถยกเลิกนัดได้ชั่วคราว',
+            }),
+          ]);
           continue;
         }
 
+        console.log(
+          `[line/webhook] Synced LINE cancel -> Admin DB for ${bookingSummary.refCode} (${bookingId})`
+        );
         await replyLineMessages(replyToken, [
-          buildCompactStatusFlex({
-            badge: 'ยกเลิกนัดหมายแล้ว',
-            badgeBg: '#FFE8EE',
-            badgeColor: '#D94662',
-            title: 'ยกเลิกนัดหมายเรียบร้อยแล้วครับ',
-            body: `น้องฟุกุคืนคิวช่วงเวลา ${appt.time_slot} น. ให้เรียบร้อยแล้ว หากวันไหนพร้อมสามารถกดจองนัดหมายใหม่ได้ตลอดเลยนะครับ`,
-            altText: 'NMU-Smile: ยกเลิกนัดหมายเรียบร้อยแล้ว',
-            ctaLabel: 'จองนัดหมายใหม่เมื่อพร้อม',
-            ctaUri: `${liffBaseUrl}?tab=booking`,
-          }),
+          buildCancelledReplyFlex(bookingSummary, assetBaseUrl, liffBaseUrl),
         ]);
         metric('line.webhook.postback', 1, { action: 'cancel', outcome: 'success' });
         continue;
@@ -229,15 +336,15 @@ export async function POST(request: Request): Promise<Response> {
         }
 
         if (appt.is_evaluated) {
+          const { data: prevEval } = await supabase
+            .from('evaluations')
+            .select('score')
+            .eq('appointment_id', bookingId)
+            .maybeSingle();
+          const savedScore = Number(prevEval?.score || score);
+
           await replyLineMessages(replyToken, [
-            buildCompactStatusFlex({
-              badge: 'บันทึกคะแนนแล้ว',
-              badgeBg: '#FAF3E3',
-              badgeColor: '#5A6170',
-              title: 'คุณได้ประเมินรอบนี้ไว้เรียบร้อยแล้วครับ',
-              body: 'ขอบคุณที่สละเวลานะครับ น้องฟุกุเก็บบันทึกคะแนนของคุณไว้เรียบร้อยแล้ว',
-              altText: 'NMU-Smile: ระบบบันทึกคะแนนของรอบนี้ไว้แล้ว',
-            }),
+            buildRatedReplyFlex(savedScore, bookingSummary, assetBaseUrl, liffBaseUrl, true),
           ]);
           metric('line.webhook.postback', 1, { action: 'rate', outcome: 'idempotent' });
           continue;
@@ -255,14 +362,7 @@ export async function POST(request: Request): Promise<Response> {
           // 23505 = unique_violation (user double-tapped quickly)
           if (evalErr.code === '23505') {
             await replyLineMessages(replyToken, [
-              buildCompactStatusFlex({
-                badge: 'บันทึกคะแนนแล้ว',
-                badgeBg: '#FAF3E3',
-                badgeColor: '#5A6170',
-                title: 'ระบบบันทึกคะแนนของรอบนี้ไว้เรียบร้อยแล้วครับ',
-                body: 'ขอบคุณมากนะครับ น้องฟุกุได้รับคะแนนของคุณเรียบร้อยแล้ว',
-                altText: 'NMU-Smile: ระบบบันทึกคะแนนไว้เรียบร้อยแล้ว',
-              }),
+              buildRatedReplyFlex(score, bookingSummary, assetBaseUrl, liffBaseUrl, true),
             ]);
             metric('line.webhook.postback', 1, { action: 'rate', outcome: 'idempotent' });
             continue;
@@ -272,25 +372,18 @@ export async function POST(request: Request): Promise<Response> {
           continue;
         }
 
-        await supabase
-          .from('appointments')
-          .update({ is_evaluated: true })
-          .eq('id', bookingId);
+        await verifiedAppointmentUpdate(
+          supabase,
+          bookingId,
+          { is_evaluated: true },
+          { is_evaluated: true }
+        );
 
-        const praiseText =
-          score >= 4
-            ? `ขอบคุณสำหรับคะแนน ${score}/5 นะครับ! น้องฟุกุดีใจมากเลยที่วันนี้ช่วยให้คุณสบายใจขึ้นได้บ้าง`
-            : `ขอบคุณสำหรับคะแนน ${score}/5 นะครับ น้องฟุกุและทีมศูนย์ศุภระรับทราบแล้วและจะนำไปดูแลและพัฒนาบริการให้ดียิ่งขึ้นนะครับ`;
-
+        console.log(
+          `[line/webhook] Recorded LINE rating ${score}/5 for ${bookingSummary.refCode} (${bookingId})`
+        );
         await replyLineMessages(replyToken, [
-          buildCompactStatusFlex({
-            badge: `ให้คะแนน ${score} / 5`,
-            badgeBg: '#E6FAF3',
-            badgeColor: '#118C62',
-            title: 'ขอบคุณสำหรับผลประเมินนะครับ!',
-            body: praiseText,
-            altText: `NMU-Smile: ขอบคุณสำหรับคะแนน ${score}/5 นะครับ`,
-          }),
+          buildRatedReplyFlex(score, bookingSummary, assetBaseUrl, liffBaseUrl, false),
         ]);
         metric('line.webhook.postback', 1, {
           action: 'rate',

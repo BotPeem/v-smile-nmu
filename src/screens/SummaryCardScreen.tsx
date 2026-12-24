@@ -182,11 +182,18 @@ export function SummaryCardScreen({
                   <span>สายด่วน 1323 (24 ชม.)</span>
                 </a>
                 <a
-                  href="tel:022443000"
+                  href="tel:0639467477"
                   className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-full bg-white text-k-coral-deep border-2 border-k-coral/35 text-xs font-extrabold hover:bg-white/80 active:scale-95 transition-all"
                 >
                   <PhoneCall className="w-3.5 h-3.5 shrink-0" />
-                  <span>ศูนย์ศุภระ 02-244-3000</span>
+                  <span>ศูนย์ศุภร 063-946-7477</span>
+                </a>
+                <a
+                  href="tel:0639467988"
+                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-full bg-white text-k-coral-deep border-2 border-k-coral/35 text-xs font-extrabold hover:bg-white/80 active:scale-95 transition-all sm:col-span-2 md:col-span-1 lg:col-span-2"
+                >
+                  <PhoneCall className="w-3.5 h-3.5 shrink-0" />
+                  <span>Hot line ศูนย์ศุภร 063-946-7988</span>
                 </a>
               </div>
             </section>
@@ -253,7 +260,7 @@ export function SummaryCardScreen({
                 onClick={onProceedToBooking}
               >
                 <Calendar className="w-5 h-5 shrink-0" />
-                <span>นำการ์ดไปนัดหมายศูนย์ศุภระ</span>
+                <span>นำการ์ดไปนัดหมายศูนย์ศุภร</span>
                 <ArrowRight className="w-4 h-4 shrink-0" />
               </Button>
 
@@ -306,7 +313,7 @@ export function SummaryCardScreen({
                   rel="noopener noreferrer"
                   className="hover:text-k-blue hover:underline transition-colors"
                 >
-                  ศูนย์ศุภระ ชั้น B3 อาคารทีปังกรรัศมีโชติ มหาวิทยาลัยนวมินทราธิราช
+                  ศูนย์ศุภร ชั้น B3 อาคารทีปังกรรัศมีโชติ มหาวิทยาลัยนวมินทราธิราช
                 </a>
               </div>
             </div>

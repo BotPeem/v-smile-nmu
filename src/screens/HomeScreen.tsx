@@ -65,7 +65,7 @@ const FUKU_MOOD_GANG: MoodGangItem[] = [
     tileActiveClass: 'bg-k-mint-soft border-k-mint shadow-sm scale-[1.04]',
     pillBg: 'bg-k-mint',
     pillText: 'text-white',
-    response: 'ค่อยๆ ก้าวไปทีละนิดก็เก่งมากแล้วครับ ลองคัดกรองมาตรฐาน (2Q → 9Q → 8Q → ST-5) กับน้องฟุกุไหม หากปกติทำแค่ 7 ข้อจบเลย',
+    response: 'ค่อย ๆ ก้าวไปทีละนิดก็เก่งมากแล้วครับ ลองคัดกรองมาตรฐาน (2Q → 9Q → 8Q → ST-5) กับน้องฟุกุไหม หากปกติทำแค่ 7 ข้อจบเลย',
     ctaLabel: 'เริ่มคัดกรองมาตรฐาน',
     ctaAction: 'assessment',
   },
@@ -91,7 +91,7 @@ const FUKU_MOOD_GANG: MoodGangItem[] = [
     tileActiveClass: 'bg-[#FFF3EC] border-[#FF8A5B] shadow-sm scale-[1.04]',
     pillBg: 'bg-[#FF8A5B]',
     pillText: 'text-white',
-    response: 'สูดลมหายใจลึกๆ ไปพร้อมน้องฟุกุก่อนนะครับ ลองแวะใช้กล่องฝึกหายใจ 4-4-4-4 ช่วยให้หัวใจเย็นลงได้เลย',
+    response: 'สูดลมหายใจลึก ๆ ไปพร้อมน้องฟุกุก่อนนะครับ ลองแวะใช้มุมพักใจ ฝึกหายใจ 4-4-4-4 ช่วยให้หัวใจเย็นลงได้เลย',
     ctaLabel: 'เปิดกล่องฝึกหายใจ',
     ctaAction: 'relief',
   },
@@ -104,8 +104,8 @@ const FUKU_MOOD_GANG: MoodGangItem[] = [
     tileActiveClass: 'bg-k-coral-soft border-k-coral shadow-sm scale-[1.04]',
     pillBg: 'bg-k-coral',
     pillText: 'text-white',
-    response: 'ไม่ต้องแบกไว้คนเดียวนะครับ น้องฟุกุอยู่เป็นเพื่อนตรงนี้เสมอ ลองเช็กใจเพื่อรับการ์ดสรุปผล หรือนัดคุยศูนย์ศุภระได้เลย',
-    ctaLabel: 'เช็กใจก่อนนัดศูนย์ศุภระ',
+    response: 'ไม่ต้องแบกไว้คนเดียวนะครับ น้องฟุกุอยู่เป็นเพื่อนตรงนี้เสมอ ลองเช็กใจเพื่อรับการ์ดสรุปผล หรือนัดคุยศูนย์ศุภรได้เลย',
+    ctaLabel: 'เช็กใจก่อนนัดศูนย์ศุภร',
     ctaAction: 'assessment',
   },
 ];
@@ -195,7 +195,7 @@ export function HomeScreen({
                 <ShieldCheck className="w-3.5 h-3.5" /> ไม่ระบุตัวตน 100%
               </span>
               <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-k-blue-soft text-k-blue text-xs font-bold">
-                ศูนย์ศุภระ ม.นวมินทราธิราช
+                ศูนย์ศุภร ม.นวมินทราธิราช
               </span>
             </div>
 
@@ -210,7 +210,7 @@ export function HomeScreen({
             <p className="text-sm sm:text-base text-k-slate leading-relaxed max-w-xl font-medium">
               พื้นที่ปลอดภัยสำหรับนักศึกษาและบุคลากร ม.นวมินทราธิราช เลือกเช็กอารมณ์วันนี้กับแก๊ง
               <strong className="text-k-ink font-extrabold"> น้องฟุกุ </strong>
-              เริ่มคัดกรองมาตรฐานกรมสุขภาพจิต (2Q → 9Q → 8Q → ST-5) หรือส่งต่อนัดหมายศูนย์ศุภระแบบรักษาความลับ
+              เริ่มคัดกรองมาตรฐานกรมสุขภาพจิต (2Q → 9Q → 8Q → ST-5) หรือส่งต่อนัดหมายศูนย์ศุภรแบบรักษาความลับ
             </p>
 
             {/* 2 Prioritized Action Buttons: Clinical Pathway FIRST, Booking SECOND */}
@@ -238,7 +238,7 @@ export function HomeScreen({
                   className="sm:min-h-[52px] px-5 bg-white text-k-ink border-2 border-k-border hover:border-k-blue/60 hover:bg-k-blue-soft/35 shadow-card-clean"
                 >
                   <Calendar className="w-4 h-4 text-k-blue shrink-0" />
-                  <span>นัดหมายศูนย์ศุภระ</span>
+                  <span>นัดหมายศูนย์ศุภร</span>
                 </Button>
               </div>
 
@@ -368,7 +368,7 @@ export function HomeScreen({
                   เริ่มคัดกรองมาตรฐาน (2Q → 9Q → 8Q → ST-5)
                 </h2>
                 <p className="text-xs text-white/95 font-medium leading-relaxed">
-                  คัดกรองซึมเศร้าและความเครียดตามลำดับขั้นตอนทางคลินิก พร้อมระบบ Safety Trigger ช่วยเหลือทันทีเมื่อพบความเสี่ยง และออกการ์ดสรุปผลใบเดียวให้ทีมศูนย์ศุภระ
+                  คัดกรองซึมเศร้าและความเครียดตามลำดับขั้นตอนทางคลินิก พร้อมระบบ Safety Trigger ช่วยเหลือทันทีเมื่อพบความเสี่ยง และออกการ์ดสรุปผลใบเดียวให้ทีมศูนย์ศุภร
                 </p>
               </div>
             </div>
@@ -469,7 +469,7 @@ export function HomeScreen({
                 <Calendar className="w-5 h-5" />
               </div>
               <div className="min-w-0">
-                <h3 className="text-sm font-extrabold text-k-ink">นัดหมายศูนย์ศุภระ</h3>
+                <h3 className="text-sm font-extrabold text-k-ink">นัดหมายศูนย์ศุภร</h3>
                 <p className="text-[11px] text-k-blue font-semibold">
                   ชั้น B3 อาคารทีปังกรรัศมีโชติ
                 </p>
@@ -526,7 +526,7 @@ export function HomeScreen({
               พร้อมให้แก๊งน้องฟุกุดูแลใจวันนี้แล้วหรือยัง?
             </h2>
             <p className="text-xs sm:text-sm text-k-slate leading-relaxed">
-              เริ่มคัดกรองมาตรฐานกรมสุขภาพจิต (2Q → 9Q → 8Q → ST-5) ฟรีแบบไม่ระบุตัวตน เพื่อรับการ์ดสรุปผลใบเดียวก่อนนัดหมายกับทีมศูนย์ศุภระ
+              เริ่มคัดกรองมาตรฐานกรมสุขภาพจิต (2Q → 9Q → 8Q → ST-5) ฟรีแบบไม่ระบุตัวตน เพื่อรับการ์ดสรุปผลใบเดียวก่อนนัดหมายกับทีมศูนย์ศุภร
             </p>
           </div>
 
@@ -548,7 +548,7 @@ export function HomeScreen({
               className="w-full sm:w-auto bg-white"
             >
               <MapPin className="w-4 h-4 text-k-blue" />
-              <span>นัดหมายศูนย์ศุภระ</span>
+              <span>นัดหมายศูนย์ศุภร</span>
             </Button>
           </div>
         </div>

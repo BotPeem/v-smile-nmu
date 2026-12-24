@@ -101,7 +101,7 @@ const DIM_THEME: Record<
     mood: 'stressed',
     bannerBg: 'bg-k-blue',
     badgeText: 'bg-k-blue-soft text-k-blue-deep',
-    hint: 'เจาะลึกอาการคิดวนหรือความวิตกกังวลในช่วง 2 สัปดาห์ที่ผ่านมา ค่อยๆ ตอบตามความรู้สึกได้เลยครับ',
+    hint: 'เจาะลึกอาการคิดวนหรือความวิตกกังวลในช่วง 2 สัปดาห์ที่ผ่านมา ค่อย ๆ ตอบตามความรู้สึกได้เลยครับ',
   },
 };
 
@@ -449,7 +449,7 @@ export function AssessmentScreen({
                   : 'หากตอนนี้คุณกำลังรู้สึกหนักหนาจนรับไม่ไหว'}
               </h3>
               <p className="text-xs text-k-slate leading-relaxed font-medium">
-                คุณไม่ต้องเผชิญเรื่องนี้เพียงลำพัง มีผู้เชี่ยวชาญรับฟังอย่างปลอดภัยและเป็นความลับตลอด 24 ชม. หรือกดนัดหมายศูนย์ศุภระได้ทันทีโดยไม่ต้องรอทำจบครับ
+                คุณไม่ต้องเผชิญเรื่องนี้เพียงลำพัง มีผู้เชี่ยวชาญรับฟังอย่างปลอดภัยและเป็นความลับตลอด 24 ชม. หรือกดนัดหมายศูนย์ศุภรได้ทันทีโดยไม่ต้องรอทำจบครับ
               </p>
             </div>
           </div>
@@ -462,17 +462,23 @@ export function AssessmentScreen({
               <Phone className="w-3.5 h-3.5" /> โทรสายด่วน 1323 (ฟรี 24 ชม.)
             </a>
             <a
-              href="tel:022443000"
+              href="tel:0639467477"
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white border border-k-coral text-k-coral-deep text-xs font-extrabold hover:bg-k-coral-soft transition-colors"
             >
-              <Building className="w-3.5 h-3.5" /> ศูนย์ศุภระ 02-244-3000
+              <Building className="w-3.5 h-3.5" /> ศูนย์ศุภร 063-946-7477
+            </a>
+            <a
+              href="tel:0639467988"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white border border-k-coral text-k-coral-deep text-xs font-extrabold hover:bg-k-coral-soft transition-colors"
+            >
+              <Phone className="w-3.5 h-3.5" /> 063-946-7988
             </a>
             <button
               type="button"
               onClick={handleUrgentBookNow}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-k-blue text-white text-xs font-extrabold hover:bg-k-blue-deep transition-colors"
             >
-              <Calendar className="w-3.5 h-3.5" /> นัดหมายศูนย์ศุภระทันที
+              <Calendar className="w-3.5 h-3.5" /> นัดหมายศูนย์ศุภรทันที
             </button>
           </div>
         </div>
@@ -599,8 +605,8 @@ export function AssessmentScreen({
 
             <p className="text-xs sm:text-sm text-k-slate leading-relaxed font-medium bg-k-coral-soft/75 border border-k-coral/30 rounded-2xl p-3.5">
               {safetyModal.sourceStep === '9Q'
-                ? 'จากคำตอบในแบบประเมิน 9Q ข้อที่ 9 คุณอาจกำลังแบกรับความรู้สึกที่หนักหนามากในตอนนี้ คุณไม่จำเป็นต้องผ่านมันไปคนเดียว สามารถติดต่อพูดคุยกับผู้เชี่ยวชาญได้ทันที หรือประเมินต่อในขั้นตอน 8Q เพื่อให้ศูนย์ศุภระดูแลได้อย่างตรงจุดครับ'
-                : 'จากผลแบบประเมิน 8Q เราห่วงใยความปลอดภัยของคุณมากนะครับ สามารถโทรปรึกษาสายด่วน 1323 หรือติดต่อนัดหมายศูนย์ศุภระได้ทันทีโดยไม่ต้องรอทำแบบประเมินความเครียด ST-5 จบก่อนก็ได้ครับ'}
+                ? 'จากคำตอบในแบบประเมิน 9Q ข้อที่ 9 คุณอาจกำลังแบกรับความรู้สึกที่หนักหนามากในตอนนี้ คุณไม่จำเป็นต้องผ่านมันไปคนเดียว สามารถติดต่อพูดคุยกับผู้เชี่ยวชาญได้ทันที หรือประเมินต่อในขั้นตอน 8Q เพื่อให้ศูนย์ศุภรดูแลได้อย่างตรงจุดครับ'
+                : 'จากผลแบบประเมิน 8Q เราห่วงใยความปลอดภัยของคุณมากนะครับ สามารถโทรปรึกษาสายด่วน 1323 หรือติดต่อนัดหมายศูนย์ศุภรได้ทันทีโดยไม่ต้องรอทำแบบประเมินความเครียด ST-5 จบก่อนก็ได้ครับ'}
             </p>
 
             {/* Primary Emergency Hotline + Clinic Actions */}
@@ -615,22 +621,30 @@ export function AssessmentScreen({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <a
-                  href="tel:022443000"
+                  href="tel:0639467477"
                   className="py-2.5 px-3.5 rounded-2xl bg-k-coral-soft border-2 border-k-coral/35 text-k-coral-deep text-xs font-extrabold flex items-center justify-center gap-1.5 hover:bg-k-coral-soft/80 transition-colors"
                 >
                   <Building className="w-4 h-4 shrink-0" />
-                  <span>โทร 02-244-3000</span>
+                  <span>063-946-7477</span>
                 </a>
 
-                <button
-                  type="button"
-                  onClick={handleUrgentBookNow}
-                  className="py-2.5 px-3.5 rounded-2xl bg-k-blue text-white text-xs font-extrabold flex items-center justify-center gap-1.5 hover:bg-k-blue-deep transition-colors"
+                <a
+                  href="tel:0639467988"
+                  className="py-2.5 px-3.5 rounded-2xl bg-k-coral-soft border-2 border-k-coral/35 text-k-coral-deep text-xs font-extrabold flex items-center justify-center gap-1.5 hover:bg-k-coral-soft/80 transition-colors"
                 >
-                  <Calendar className="w-4 h-4 shrink-0" />
-                  <span>นัดศูนย์ศุภระทันที</span>
-                </button>
+                  <Phone className="w-4 h-4 shrink-0" />
+                  <span>063-946-7988</span>
+                </a>
               </div>
+
+              <button
+                type="button"
+                onClick={handleUrgentBookNow}
+                className="w-full py-2.5 px-3.5 rounded-2xl bg-k-blue text-white text-xs font-extrabold flex items-center justify-center gap-1.5 hover:bg-k-blue-deep transition-colors"
+              >
+                <Calendar className="w-4 h-4 shrink-0" />
+                <span>นัดหมายศูนย์ศุภรทันที</span>
+              </button>
 
               <div className="flex items-start gap-1.5 text-[11px] text-k-slate bg-k-surface rounded-xl px-3 py-2 border border-k-border">
                 <MapPin className="w-3.5 h-3.5 text-k-blue shrink-0 mt-0.5" />
@@ -640,7 +654,7 @@ export function AssessmentScreen({
                   rel="noopener noreferrer"
                   className="font-semibold hover:text-k-blue hover:underline leading-snug"
                 >
-                  ศูนย์ศุภระ ม.นวมินทราธิราช ชั้น B3 อาคารทีปังกรรัศมีโชติ (ความลับ 100% • ฟรีเมื่อย้ายสิทธิมา รพ.วชิระ)
+                  ศูนย์ศุภร ม.นวมินทราธิราช ชั้น B3 อาคารทีปังกรรัศมีโชติ (ความลับ 100% • ฟรีเมื่อย้ายสิทธิมา รพ.วชิระ)
                 </a>
               </div>
             </div>

@@ -63,31 +63,59 @@ export async function POST(request: Request): Promise<Response> {
       nextApptInput.appointmentDate?.trim() &&
       nextApptInput.timeSlot?.trim()
     ) {
+      const nextIso = nextApptInput.appointmentDateIso?.trim() || null;
+      if (nextIso) {
+        const parts = nextIso.split('-').map(Number);
+        if (parts.length === 3 && parts[0] && parts[1] && parts[2]) {
+          const dow = new Date(parts[0], parts[1] - 1, parts[2]).getDay();
+          if (dow !== 1 && dow !== 2 && dow !== 3) {
+            return Response.json(
+              {
+                ok: false,
+                error:
+                  'ศูนย์ศุภรเปิดให้บริการเฉพาะวันจันทร์ / อังคาร / พุธ เท่านั้นครับ กรุณาเลือกวันนัดครั้งถัดไปใหม่',
+              },
+              { status: 400 }
+            );
+          }
+        }
+      }
+
       const nextRefCode = `BK-${Math.floor(1000 + Math.random() * 9000)}`;
-      const { data: nextRow, error: nextErr } = await supabase
+      const nextBaseRow = {
+        ref_code: nextRefCode,
+        channel: currentAppt.channel || 'onsite',
+        appointment_date: nextApptInput.appointmentDate.trim(),
+        appointment_date_iso: nextIso,
+        time_slot: nextApptInput.timeSlot.trim(),
+        nickname: currentAppt.nickname,
+        contact: currentAppt.contact,
+        affiliation: currentAppt.affiliation || '',
+        year_level: currentAppt.year_level || '',
+        preferred_language: currentAppt.preferred_language || 'th',
+        note: `[นัดต่อเนื่องจาก ${currentAppt.ref_code}]`,
+        is_high_risk: Boolean(currentAppt.is_high_risk),
+        line_user_id: currentAppt.line_user_id || null,
+        is_reminded: false,
+        is_evaluated: false,
+        status: 'pending',
+      };
+
+      let { data: nextRow, error: nextErr } = await supabase
         .from('appointments')
-        .insert([
-          {
-            ref_code: nextRefCode,
-            channel: currentAppt.channel || 'onsite',
-            appointment_date: nextApptInput.appointmentDate.trim(),
-            appointment_date_iso: nextApptInput.appointmentDateIso?.trim() || null,
-            time_slot: nextApptInput.timeSlot.trim(),
-            nickname: currentAppt.nickname,
-            contact: currentAppt.contact,
-            affiliation: currentAppt.affiliation || '',
-            year_level: currentAppt.year_level || '',
-            preferred_language: currentAppt.preferred_language || 'th',
-            note: `[นัดต่อเนื่องจาก ${currentAppt.ref_code}]`,
-            is_high_risk: Boolean(currentAppt.is_high_risk),
-            line_user_id: currentAppt.line_user_id || null,
-            is_reminded: false,
-            is_evaluated: false,
-            status: 'pending',
-          },
-        ])
+        .insert([{ ...nextBaseRow, user_role: currentAppt.user_role || 'student' }])
         .select()
         .single();
+
+      if (nextErr && nextErr.message.toLowerCase().includes('column')) {
+        const retry = await supabase
+          .from('appointments')
+          .insert([nextBaseRow])
+          .select()
+          .single();
+        nextRow = retry.data;
+        nextErr = retry.error;
+      }
 
       if (nextErr) {
         console.error('[line/complete-visit] Failed creating follow-up booking:', nextErr);

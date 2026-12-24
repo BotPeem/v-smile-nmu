@@ -316,7 +316,7 @@ export default function App() {
                 rel="noopener noreferrer"
                 className="hover:text-k-blue hover:underline transition-colors"
               >
-                ศูนย์ศุภระ ชั้น B3 อาคารทีปังกรรัศมีโชติ มหาวิทยาลัยนวมินทราธิราช
+                ศูนย์ศุภร ชั้น B3 อาคารทีปังกรรัศมีโชติ มหาวิทยาลัยนวมินทราธิราช
               </a>
             </p>
             <p className="text-[11px] text-k-muted flex items-center gap-1.5">

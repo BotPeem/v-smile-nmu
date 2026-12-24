@@ -14,12 +14,21 @@ interface CreateBookingBody {
   timeSlot: string;
   nickname: string;
   contact: string;
+  userRole?: 'student' | 'staff';
   affiliation?: string;
   yearLevel?: string;
   preferredLanguage?: 'th' | 'en';
   note?: string;
   isHighRisk?: boolean;
   lineUserId?: string | null;
+}
+
+function isServiceDayMonToWed(isoDate?: string | null): boolean {
+  if (!isoDate) return true;
+  const parts = isoDate.split('-').map(Number);
+  if (parts.length !== 3 || !parts[0] || !parts[1] || !parts[2]) return true;
+  const dayOfWeek = new Date(parts[0], parts[1] - 1, parts[2]).getDay();
+  return dayOfWeek === 1 || dayOfWeek === 2 || dayOfWeek === 3;
 }
 
 export async function POST(request: Request): Promise<Response> {
@@ -34,6 +43,8 @@ export async function POST(request: Request): Promise<Response> {
     const nickname = body.nickname?.trim();
     const contact = body.contact?.trim();
     const affiliation = body.affiliation?.trim() || '';
+    const userRole: 'student' | 'staff' =
+      body.userRole === 'staff' || affiliation === 'บุคลากร' ? 'staff' : 'student';
     const yearLevel = body.yearLevel?.trim() || '';
     const preferredLanguage = body.preferredLanguage === 'en' ? 'en' : 'th';
     const note = body.note?.trim() || '';
@@ -45,6 +56,18 @@ export async function POST(request: Request): Promise<Response> {
       metric('booking.created', 1, { outcome: 'validation_error' });
       return Response.json(
         { ok: false, error: 'กรุณากรอกข้อมูลนัดหมายให้ครบถ้วนครับ' },
+        { status: 400 }
+      );
+    }
+
+    if (!isServiceDayMonToWed(appointmentDateIso)) {
+      metric('booking.created', 1, { outcome: 'invalid_service_day' });
+      return Response.json(
+        {
+          ok: false,
+          error:
+            'ศูนย์ศุภรเปิดให้บริการเฉพาะวันจันทร์ / อังคาร / พุธ เท่านั้นครับ กรุณาเลือกวันทำการใหม่',
+        },
         { status: 400 }
       );
     }
@@ -77,7 +100,7 @@ export async function POST(request: Request): Promise<Response> {
 
     const refCode = `BK-${Math.floor(1000 + Math.random() * 9000)}`;
 
-    // Try full insert with extended LINE OA columns first; gracefully fall back if DB hasn't been migrated yet
+    // Try full insert with extended LINE OA + user_role columns first; gracefully fall back if DB hasn't been migrated yet
     const fullRow = {
       ref_code: refCode,
       channel,
@@ -86,6 +109,7 @@ export async function POST(request: Request): Promise<Response> {
       time_slot: timeSlot,
       nickname,
       contact,
+      user_role: userRole,
       affiliation,
       year_level: yearLevel,
       preferred_language: preferredLanguage,
@@ -105,35 +129,47 @@ export async function POST(request: Request): Promise<Response> {
       .single();
 
     if (fullErr) {
-      // Fallback to base columns if user hasn't run the new supabase_setup.sql ALTER statements yet
+      // Fallback 1: without user_role (in case DB has LINE columns but not user_role yet)
       if (fullErr.message.toLowerCase().includes('column')) {
-        const { data: legacyData, error: legacyErr } = await supabase
+        const { user_role: _omitRole, ...midRow } = fullRow;
+        const { data: midData, error: midErr } = await supabase
           .from('appointments')
-          .insert([
-            {
-              ref_code: refCode,
-              channel,
-              appointment_date: appointmentDate,
-              time_slot: timeSlot,
-              nickname,
-              contact,
-              note,
-              is_high_risk: isHighRisk,
-              status: 'pending',
-            },
-          ])
+          .insert([midRow])
           .select()
           .single();
 
-        if (legacyErr) {
-          console.error('[bookings/create] Legacy insert error:', legacyErr);
-          metric('booking.created', 1, { outcome: 'db_error' });
-          return Response.json(
-            { ok: false, error: legacyErr.message },
-            { status: 500 }
-          );
+        if (!midErr && midData) {
+          insertedRow = midData as Record<string, unknown>;
+        } else {
+          // Fallback 2: base legacy columns
+          const { data: legacyData, error: legacyErr } = await supabase
+            .from('appointments')
+            .insert([
+              {
+                ref_code: refCode,
+                channel,
+                appointment_date: appointmentDate,
+                time_slot: timeSlot,
+                nickname,
+                contact,
+                note,
+                is_high_risk: isHighRisk,
+                status: 'pending',
+              },
+            ])
+            .select()
+            .single();
+
+          if (legacyErr) {
+            console.error('[bookings/create] Legacy insert error:', legacyErr);
+            metric('booking.created', 1, { outcome: 'db_error' });
+            return Response.json(
+              { ok: false, error: legacyErr.message },
+              { status: 500 }
+            );
+          }
+          insertedRow = legacyData as Record<string, unknown>;
         }
-        insertedRow = legacyData as Record<string, unknown>;
       } else {
         console.error('[bookings/create] Insert error:', fullErr);
         metric('booking.created', 1, { outcome: 'db_error' });

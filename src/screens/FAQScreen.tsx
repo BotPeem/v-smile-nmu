@@ -37,15 +37,15 @@ interface FaqItem {
   iconColor: string;
 }
 
-const CLINIC_LOCATION = 'ศูนย์ศุภระ ชั้น B3 อาคารทีปังกรรัศมีโชติ มหาวิทยาลัยนวมินทราธิราช';
+const CLINIC_LOCATION = 'ศูนย์ศุภร ชั้น B3 อาคารทีปังกรรัศมีโชติ มหาวิทยาลัยนวมินทราธิราช';
 
 const FAQS: FaqItem[] = [
   {
     id: 'confidentiality',
     category: 'privacy',
     categoryLabel: 'ความเป็นส่วนตัว',
-    q: 'มาพบศูนย์ศุภระ มีใครรู้ไหม? จะมีประวัติในคณะหรือเกรดหรือไม่?',
-    a: 'เป็นความลับทางการแพทย์ 100% ครับ ข้อมูลทั้งหมดอยู่ภายใต้จรรยาบรรณวิชาชีพและกฎหมาย PDPA ไม่มีบุคคลภายนอก อาจารย์ คณะ หรือผู้บริหารสามารถเข้าถึงได้ และไม่มีการบันทึกลงในระบบทะเบียนประวัติการศึกษาหรือประวัติการทำงานใดๆ ทั้งสิ้น',
+    q: 'มาพบศูนย์ศุภร มีใครรู้ไหม? จะมีประวัติในคณะหรือเกรดหรือไม่?',
+    a: 'เป็นความลับทางการแพทย์ 100% ครับ ข้อมูลทั้งหมดอยู่ภายใต้จรรยาบรรณวิชาชีพและกฎหมาย PDPA ไม่มีบุคคลภายนอก อาจารย์ คณะ หรือผู้บริหารสามารถเข้าถึงได้ และไม่มีการบันทึกลงในระบบทะเบียนประวัติการศึกษาหรือประวัติการทำงานใด ๆ ทั้งสิ้น',
     icon: Lock,
     iconBg: 'bg-k-mint-soft',
     iconColor: 'text-k-mint-deep',
@@ -65,7 +65,7 @@ const FAQS: FaqItem[] = [
     category: 'service',
     categoryLabel: 'การรับบริการ',
     q: 'นักจิตวิทยาจะตัดสินเราไหม และต้องเตรียมตัวอย่างไรก่อนมา?',
-    a: 'นักจิตวิทยาจะไม่ตัดสิน ตำหนิ หรือตีตราใดๆ ทั้งสิ้น บรรยากาศในการพูดคุยเป็นกันเองเหมือนคุยกับคนที่รับฟังและเข้าใจอย่างลึกซึ้ง คุณไม่ต้องเตรียมเอกสารหรือคำพูดให้สมบูรณ์แบบ เพียงแค่มาเล่าในสิ่งที่สบายใจได้เลยครับ',
+    a: 'นักจิตวิทยาจะไม่ตัดสิน ตำหนิ หรือตีตราใด ๆ ทั้งสิ้น บรรยากาศในการพูดคุยเป็นกันเองเหมือนคุยกับคนที่รับฟังและเข้าใจอย่างลึกซึ้ง คุณไม่ต้องเตรียมเอกสารหรือคำพูดให้สมบูรณ์แบบ เพียงแค่มาเล่าในสิ่งที่สบายใจได้เลยครับ',
     icon: HeartHandshake,
     iconBg: 'bg-k-yellow-soft',
     iconColor: 'text-k-yellow-deep',
@@ -74,7 +74,7 @@ const FAQS: FaqItem[] = [
     id: 'free-service',
     category: 'service',
     categoryLabel: 'การรับบริการ',
-    q: 'ค่าใช้จ่ายในการเข้ารับบริการที่ศูนย์ศุภระเป็นอย่างไร?',
+    q: 'ค่าใช้จ่ายในการเข้ารับบริการที่ศูนย์ศุภรเป็นอย่างไร?',
     a: 'สำหรับนักศึกษาและบุคลากร ม.นวมินทราธิราช ไม่มีค่าใช้จ่ายเฉพาะกรณีที่ย้ายสิทธิหลักประกันสุขภาพแห่งชาติ (บัตรทอง) มาที่โรงพยาบาลวชิรพยาบาลแล้วเท่านั้น หากยังไม่ได้ย้ายสิทธิมาที่โรงพยาบาลวชิรพยาบาลจะมีค่าบริการตามเกณฑ์ของโรงพยาบาลครับ (ส่วนการทำแบบคัดกรองออนไลน์บน NMU-Smile และการโทรสายด่วนสุขภาพจิต 1323 ใช้บริการฟรีตลอด 24 ชม.)',
     icon: BadgeCheck,
     iconBg: 'bg-k-mint-soft',
@@ -95,7 +95,7 @@ const FAQS: FaqItem[] = [
     category: 'emergency',
     categoryLabel: 'ภาวะเร่งด่วน',
     q: 'หากอยู่ในภาวะวิกฤตกลางดึก หรือต้องการคนรับฟังทันที ติดต่อที่ไหนได้บ้าง?',
-    a: 'คุณสามารถกดโทรติดต่อ "สายด่วนสุขภาพจิต 1323" (กรมสุขภาพจิต) ได้ฟรีตลอด 24 ชั่วโมง หรือโทรศูนย์ศุภระ NMU 02-244-3000 ในวันและเวลาราชการ และในกรณีฉุกเฉินทางการแพทย์สามารถติดต่อห้องฉุกเฉินวชิรพยาบาลได้ทันทีครับ',
+    a: 'คุณสามารถกดโทรติดต่อ "สายด่วนสุขภาพจิต 1323" (กรมสุขภาพจิต) ได้ฟรีตลอด 24 ชั่วโมง หรือโทร Hot line ศูนย์ศุภร 063-946-7477 และ 063-946-7988 (วันจันทร์ / อังคาร / พุธ เวลา 09.00 - 12.00 น. และ 13.00 - 15.00 น.) และในกรณีฉุกเฉินทางการแพทย์สามารถติดต่อห้องฉุกเฉินวชิรพยาบาลได้ทันทีครับ',
     icon: PhoneCall,
     iconBg: 'bg-k-coral-soft',
     iconColor: 'text-k-coral-deep',
@@ -160,7 +160,7 @@ export function FAQScreen({ onOpenAdmin }: FAQScreenProps) {
             <HelpCircle className="w-6 h-6 shrink-0" /> ไขข้อข้องใจ &amp; สิทธิของคุณ
           </h1>
           <p className="text-xs sm:text-sm font-semibold text-k-ink/80 mt-0.5">
-            De-Stigma &amp; Confidentiality Policy — ศูนย์ศุภระ ม.นวมินทราธิราช
+            De-Stigma &amp; Confidentiality Policy — ศูนย์ศุภร ม.นวมินทราธิราช
           </p>
         </div>
         <div className="hidden sm:block shrink-0">
@@ -224,7 +224,7 @@ export function FAQScreen({ onOpenAdmin }: FAQScreenProps) {
               </div>
               <div>
                 <h4 className="text-sm font-extrabold text-k-ink">
-                  ศูนย์ศุภระ มหาวิทยาลัยนวมินทราธิราช
+                  ศูนย์ศุภร มหาวิทยาลัยนวมินทราธิราช
                 </h4>
                 <p className="text-[11px] text-k-muted font-medium">
                   ศูนย์บริการสุขภาพจิตและให้คำปรึกษา
@@ -245,33 +245,45 @@ export function FAQScreen({ onOpenAdmin }: FAQScreenProps) {
                 </a>
               </div>
 
-              <div className="flex items-center gap-2.5">
-                <Clock className="w-4 h-4 text-k-mint-deep shrink-0" />
-                <span className="font-medium">เปิดให้บริการ: จันทร์ - ศุกร์ เวลา 08:30 - 16:30 น.</span>
+              <div className="flex items-start gap-2.5">
+                <Clock className="w-4 h-4 text-k-mint-deep shrink-0 mt-0.5" />
+                <span className="font-medium leading-relaxed">
+                  เปิดให้บริการ: จันทร์ / อังคาร / พุธ เท่านั้น เวลา 09.00 - 12.00 น. และ 13.00 - 15.00 น.
+                </span>
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 gap-2.5 pt-1">
-              <a
-                href="tel:022443000"
-                className="py-2.5 px-3.5 rounded-2xl bg-k-blue-soft border border-k-blue/25 text-k-blue-deep text-xs font-extrabold flex items-center justify-center gap-2 hover:bg-k-blue hover:text-white active:scale-[0.98] transition-all"
-              >
-                <Phone className="w-3.5 h-3.5 shrink-0" />
-                <span className="flex flex-col text-left leading-tight">
-                  <span>02-244-3000</span>
-                  <span className="text-[10px] font-semibold opacity-80">โทรศูนย์ศุภระ NMU</span>
-                </span>
-              </a>
+            <div className="space-y-2 pt-1">
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 gap-2">
+                <a
+                  href="tel:0639467477"
+                  className="py-2.5 px-3.5 rounded-2xl bg-k-blue-soft border border-k-blue/25 text-k-blue-deep text-xs font-extrabold flex items-center justify-center gap-2 hover:bg-k-blue hover:text-white active:scale-[0.98] transition-all"
+                >
+                  <Phone className="w-3.5 h-3.5 shrink-0" />
+                  <span className="flex flex-col text-left leading-tight">
+                    <span>063-946-7477</span>
+                    <span className="text-[10px] font-semibold opacity-80">Hot line ศูนย์ศุภร (1)</span>
+                  </span>
+                </a>
+
+                <a
+                  href="tel:0639467988"
+                  className="py-2.5 px-3.5 rounded-2xl bg-k-blue-soft border border-k-blue/25 text-k-blue-deep text-xs font-extrabold flex items-center justify-center gap-2 hover:bg-k-blue hover:text-white active:scale-[0.98] transition-all"
+                >
+                  <Phone className="w-3.5 h-3.5 shrink-0" />
+                  <span className="flex flex-col text-left leading-tight">
+                    <span>063-946-7988</span>
+                    <span className="text-[10px] font-semibold opacity-80">Hot line ศูนย์ศุภร (2)</span>
+                  </span>
+                </a>
+              </div>
 
               <a
                 href="tel:1323"
-                className="py-2.5 px-3.5 rounded-2xl bg-k-coral text-white text-xs font-extrabold flex items-center justify-center gap-2 shadow-sm hover:bg-k-coral-deep active:scale-[0.98] transition-all"
+                className="w-full py-2.5 px-3.5 rounded-2xl bg-k-coral text-white text-xs font-extrabold flex items-center justify-center gap-2 shadow-sm hover:bg-k-coral-deep active:scale-[0.98] transition-all"
               >
                 <PhoneCall className="w-3.5 h-3.5 shrink-0" />
-                <span className="flex flex-col text-left leading-tight">
-                  <span>โทร 1323</span>
-                  <span className="text-[10px] font-semibold text-white/85">สายด่วนฟรี 24 ชม.</span>
-                </span>
+                <span>โทร 1323 — สายด่วนสุขภาพจิตฟรี 24 ชม.</span>
               </a>
             </div>
           </div>
@@ -439,7 +451,7 @@ export function FAQScreen({ onOpenAdmin }: FAQScreenProps) {
             onClick={onOpenAdmin}
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white border border-k-border text-xs font-bold text-k-muted hover:text-k-ink hover:border-k-ink/40 transition-colors"
           >
-            <Lock className="w-3.5 h-3.5" /> เข้าสู่ระบบสำหรับเจ้าหน้าที่ศูนย์ศุภระ
+            <Lock className="w-3.5 h-3.5" /> เข้าสู่ระบบสำหรับเจ้าหน้าที่ศูนย์ศุภร
           </button>
         )}
       </div>

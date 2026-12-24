@@ -59,7 +59,7 @@ const TRIAGE_META: Record<
   },
   moderate: {
     label: 'ควรได้รับคำปรึกษา • ใจเริ่มส่งสัญญาณเหนื่อย',
-    sublabel: 'การได้พูดคุยกับนักจิตวิทยาศูนย์ศุภระจะช่วยให้เบาใจขึ้นมากครับ',
+    sublabel: 'การได้พูดคุยกับนักจิตวิทยาศูนย์ศุภรจะช่วยให้เบาใจขึ้นมากครับ',
     icon: AlertCircle,
     mascotColor: 'coral',
     topBarClass: 'bg-k-coral',
@@ -69,7 +69,7 @@ const TRIAGE_META: Record<
   },
   severe: {
     label: 'ควรได้รับการดูแลเร่งด่วน • มีทีมพร้อมรับฟังเสมอ',
-    sublabel: 'คุณไม่ต้องแบกรับไว้คนเดียวนะครับ ศูนย์ศุภระและสายด่วน 1323 พร้อมช่วยทันที',
+    sublabel: 'คุณไม่ต้องแบกรับไว้คนเดียวนะครับ ศูนย์ศุภรและสายด่วน 1323 พร้อมช่วยทันที',
     icon: HeartHandshake,
     mascotColor: 'coral',
     topBarClass: 'bg-k-coral-deep',
@@ -176,7 +176,7 @@ export function SummaryCard({ result }: SummaryCardProps) {
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-k-border pb-3.5">
           <span className="text-[11px] font-extrabold px-3 py-1 rounded-full bg-k-ink text-white inline-flex items-center gap-1.5">
             <Building2 className="w-3.5 h-3.5 text-k-mint shrink-0" />
-            NMU-Smile • ศูนย์ศุภระ
+            NMU-Smile • ศูนย์ศุภร
           </span>
 
           <div className="flex items-center gap-2 text-xs">
@@ -310,7 +310,7 @@ export function SummaryCard({ result }: SummaryCardProps) {
               rel="noopener noreferrer"
               className="font-bold leading-snug hover:text-k-blue hover:underline transition-colors"
             >
-              ยื่นการ์ดนี้ได้ที่ ศูนย์ศุภระ ชั้น B3 อาคารทีปังกรรัศมีโชติ มหาวิทยาลัยนวมินทราธิราช
+              ยื่นการ์ดนี้ได้ที่ ศูนย์ศุภร ชั้น B3 อาคารทีปังกรรัศมีโชติ มหาวิทยาลัยนวมินทราธิราช
             </a>
           </div>
 

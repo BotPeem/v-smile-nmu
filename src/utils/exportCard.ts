@@ -315,7 +315,7 @@ export function generateCardCanvas(result: AssessmentResult): HTMLCanvasElement 
 
   ctx.fillStyle = '#FFFFFF';
   ctx.font = `700 15px ${FONT_STACK}`;
-  ctx.fillText('NMU-Smile • ศูนย์ศุภระ ม.นวมินทราธิราช', innerX + 18, headerY + 24);
+  ctx.fillText('NMU-Smile • ศูนย์ศุภร ม.นวมินทราธิราช', innerX + 18, headerY + 24);
 
   // Reference ID & Date on Right
   ctx.textAlign = 'right';
@@ -500,7 +500,7 @@ export function generateCardCanvas(result: AssessmentResult): HTMLCanvasElement 
   ctx.fillStyle = '#3858E9';
   ctx.font = `700 14px ${FONT_STACK}`;
   ctx.fillText(
-    'ยื่นการ์ดนี้ได้ที่ ศูนย์ศุภระ ชั้น B3 อาคารทีปังกรรัศมีโชติ มหาวิทยาลัยนวมินทราธิราช',
+    'ยื่นการ์ดนี้ได้ที่ ศูนย์ศุภร ชั้น B3 อาคารทีปังกรรัศมีโชติ มหาวิทยาลัยนวมินทราธิราช',
     innerX + 46,
     footerY + 32,
     footerTextMaxW
@@ -526,7 +526,7 @@ export function generateCardCanvas(result: AssessmentResult): HTMLCanvasElement 
   ctx.font = `700 13px ${FONT_STACK}`;
   ctx.textAlign = 'center';
   ctx.fillText(
-    'สายด่วนสุขภาพจิต 1323 (โทรฟรี 24 ชม.)  |  ศูนย์ศุภระ (On-site): 02-244-3000',
+    'สายด่วน 1323 (24 ชม.)  |  Hot line ศูนย์ศุภร: 063-946-7477, 063-946-7988',
     innerX + innerW / 2,
     hotlineY + 22,
     innerW - 56

@@ -70,7 +70,7 @@ const CHAPTERS: ChapterConfig[] = [
       {
         id: 'line-notify',
         label: 'แจ้งเตือนดูแลใจจาก LINE OA',
-        sub: 'รับข้อความชวนเช็กใจเบาๆ แตะเปิดได้ทันที',
+        sub: 'รับข้อความชวนเช็กใจเบา ๆ แตะเปิดได้ทันที',
         icon: Bell,
         iconBg: 'bg-sky-100',
         iconColor: 'text-sky-600',
@@ -94,7 +94,7 @@ const CHAPTERS: ChapterConfig[] = [
       {
         id: 'mood',
         label: 'เช็กอารมณ์ประจำวันใน 1 แตะ',
-        sub: 'สำรวจใจเบาๆ พร้อมกำลังใจจากแก๊งน้องฟุกุ',
+        sub: 'สำรวจใจเบา ๆ พร้อมกำลังใจจากแก๊งน้องฟุกุ',
         icon: Smile,
         iconBg: 'bg-k-yellow-soft',
         iconColor: 'text-k-yellow-deep',
@@ -145,15 +145,15 @@ const CHAPTERS: ChapterConfig[] = [
   {
     id: 'ch-booking',
     badge: 'ขั้นตอน 03',
-    titleLine1: 'นัดหมายศูนย์ศุภระ',
+    titleLine1: 'นัดหมายศูนย์ศุภร',
     titleLine2: 'สะดวกและเป็นส่วนตัว',
     description:
-      'เมื่อตรวจใจเสร็จแล้ว สามารถเลือกวันและรอบเวลาว่างเข้าพบนักจิตวิทยา ณ ศูนย์ศุภระ ชั้น B3 อาคารทีปังกรรัศมีโชติ ได้ทันที',
+      'เมื่อตรวจใจเสร็จแล้ว สามารถเลือกวันและรอบเวลาว่างเข้าพบนักจิตวิทยา ณ ศูนย์ศุภร ชั้น B3 อาคารทีปังกรรัศมีโชติ ได้ทันที',
     bg: '#6E8CEF',
     accentText: 'text-k-blue',
     cloud: 'blue',
     layout: 'normal',
-    ctaLabel: 'ไปหน้านัดหมายศูนย์ศุภระ',
+    ctaLabel: 'ไปหน้านัดหมายศูนย์ศุภร',
     runwayVh: 165,
     steps: [
       {
@@ -174,7 +174,7 @@ const CHAPTERS: ChapterConfig[] = [
       },
       {
         id: 'supara',
-        label: 'เข้าพบศูนย์ศุภระ + สายด่วน 1323',
+        label: 'เข้าพบศูนย์ศุภร + สายด่วน 1323',
         sub: 'ชั้น B3 อาคารทีปังกรรัศมีโชติ พร้อมปุ่มโทรฉุกเฉิน',
         icon: Phone,
         iconBg: 'bg-k-coral-soft',
@@ -217,7 +217,7 @@ function PhoneScreenContent({ stepId }: { stepId: string }) {
             <div className="bg-white rounded-xl px-3 py-2 flex items-center gap-2 shadow-xs">
               <img src="/nmu-smile-icon.png" alt="NMU" className="w-7 h-7 rounded-full" />
               <div>
-                <p className="text-[11px] font-extrabold text-k-ink">NMU-Smile (ศูนย์ศุภระ)</p>
+                <p className="text-[11px] font-extrabold text-k-ink">NMU-Smile (ศูนย์ศุภร)</p>
                 <p className="text-[9px] text-k-mint-deep font-semibold">LINE Official Account</p>
               </div>
             </div>
@@ -239,7 +239,7 @@ function PhoneScreenContent({ stepId }: { stepId: string }) {
               </div>
               <div className="bg-k-blue text-white rounded-xl p-2 text-center">
                 <Calendar className="w-4 h-4 mx-auto mb-0.5" />
-                <span className="text-[9px] font-extrabold block">นัดศูนย์ศุภระ</span>
+                <span className="text-[9px] font-extrabold block">นัดศูนย์ศุภร</span>
               </div>
               <div className="bg-k-coral text-white rounded-xl p-2 text-center">
                 <Phone className="w-4 h-4 mx-auto mb-0.5" />
@@ -374,7 +374,7 @@ function PhoneScreenContent({ stepId }: { stepId: string }) {
             </div>
           </div>
           <div className="py-2 rounded-full bg-k-blue text-white text-center text-[10px] font-bold">
-            บันทึกการ์ด PNG &amp; นัดศูนย์ศุภระ
+            บันทึกการ์ด PNG &amp; นัดศูนย์ศุภร
           </div>
         </div>
       );
@@ -404,12 +404,12 @@ function PhoneScreenContent({ stepId }: { stepId: string }) {
           <div className="space-y-2.5">
             <div className="bg-k-blue-soft rounded-xl p-2 flex items-center gap-1.5 text-[10px] font-bold text-k-blue">
               <MapPin className="w-3.5 h-3.5 shrink-0" />
-              <span>ศูนย์ศุภระ ชั้น B3 อาคารทีปังกรรัศมีโชติ</span>
+              <span>ศูนย์ศุภร ชั้น B3 อาคารทีปังกรรัศมีโชติ</span>
             </div>
             <div className="space-y-1.5">
               <p className="text-[10px] font-bold text-k-ink">เลือกวันที่สะดวก</p>
               <div className="grid grid-cols-4 gap-1">
-                {['พ. 23', 'พฤ. 24', 'ศ. 25', 'กำหนดวัน'].map((d, i) => (
+                {['จ. 21', 'อ. 22', 'พ. 23', 'กำหนดวัน'].map((d, i) => (
                   <div
                     key={d}
                     className={`py-1.5 px-1 rounded-xl text-center text-[8.5px] font-bold border leading-tight ${
@@ -431,7 +431,7 @@ function PhoneScreenContent({ stepId }: { stepId: string }) {
               <div className="grid grid-cols-2 gap-1.5">
                 {[
                   { t: '09:00 - 10:00', active: true, full: false },
-                  { t: '10:30 - 11:30', active: false, full: true },
+                  { t: '10:00 - 11:00', active: false, full: true },
                 ].map((s) => (
                   <div
                     key={s.t}
@@ -450,8 +450,8 @@ function PhoneScreenContent({ stepId }: { stepId: string }) {
               <p className="text-[8.5px] font-bold text-k-muted pt-0.5">ช่วงบ่าย</p>
               <div className="grid grid-cols-2 gap-1.5">
                 {[
-                  { t: '13:30 - 14:30', active: false, full: false },
-                  { t: '15:00 - 16:00', active: false, full: false },
+                  { t: '13:00 - 14:00', active: false, full: false },
+                  { t: '14:00 - 15:00', active: false, full: false },
                 ].map((s) => (
                   <div
                     key={s.t}
@@ -514,7 +514,7 @@ function PhoneScreenContent({ stepId }: { stepId: string }) {
           </div>
           <div className="w-full bg-white rounded-2xl p-3 text-left text-[10px] text-k-slate space-y-1 border border-k-border">
             <p>
-              <strong className="text-k-ink">สถานที่:</strong> ศูนย์ศุภระ ชั้น B3 อาคารทีปังกรรัศมีโชติ
+              <strong className="text-k-ink">สถานที่:</strong> ศูนย์ศุภร ชั้น B3 อาคารทีปังกรรัศมีโชติ
             </p>
             <p>
               <strong className="text-k-ink">รูปแบบ:</strong> พบนักจิตวิทยาแบบส่วนตัว (On-site)
@@ -551,7 +551,7 @@ function ShowcasePhone({ stepId, compact = false }: { stepId: string; compact?: 
         />
         <div className="min-w-0 flex-1 text-left">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-bold text-k-muted">NMU-Smile • ศูนย์ศุภระ</span>
+            <span className="text-[11px] font-bold text-k-muted">NMU-Smile • ศูนย์ศุภร</span>
             <span className="text-[10px] font-semibold text-k-muted">ตอนนี้</span>
           </div>
           <p className="text-xs font-extrabold text-k-ink leading-snug mt-0.5">
