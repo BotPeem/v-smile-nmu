@@ -53,6 +53,7 @@ import {
   Globe,
   Info,
   MessageCircle,
+  History,
 } from 'lucide-react';
 
 export { CLINIC_MAPS_URL };
@@ -72,6 +73,8 @@ interface ServiceDayOption {
 }
 
 type LanguageChoice = 'th' | 'en';
+type VisitHistoryChoice = '' | 'first_time' | 'returning';
+type PhoneLookupStatus = 'idle' | 'checking' | 'found' | 'not_found';
 
 interface ConfirmedReceipt {
   refCode: string;
@@ -82,6 +85,7 @@ interface ConfirmedReceipt {
   userRole: UserRoleType;
   affiliation: string;
   yearLevel: string;
+  visitHistory: VisitHistoryChoice;
   language: LanguageChoice;
   isHighRisk: boolean;
   lineSent?: boolean;
@@ -429,6 +433,8 @@ export function BookingScreen({
   const [userRole, setUserRole] = useState<UserRoleType>('student');
   const [nickname, setNickname] = useState('');
   const [phone, setPhone] = useState('');
+  const [phoneLookupStatus, setPhoneLookupStatus] = useState<PhoneLookupStatus>('idle');
+  const [visitHistory, setVisitHistory] = useState<VisitHistoryChoice>('');
   const [affiliation, setAffiliation] = useState('');
   const [yearLevel, setYearLevel] = useState('');
   const [language, setLanguage] = useState<LanguageChoice>('th');
@@ -439,11 +445,13 @@ export function BookingScreen({
     phone: boolean;
     affiliation: boolean;
     yearLevel: boolean;
+    visitHistory: boolean;
   }>({
     nickname: false,
     phone: false,
     affiliation: false,
     yearLevel: false,
+    visitHistory: false,
   });
   const [attemptedSubmit, setAttemptedSubmit] = useState(false);
 
@@ -601,24 +609,59 @@ export function BookingScreen({
     }
   };
 
-  // Fetch already booked slots from Supabase when date changes
+  // Fetch full (unavailable) slots based on hidden staff quota (default 2/hr + Admin overrides)
+  // Never displays quota numbers to public users — only shows ว่าง vs เต็มแล้ว
   useEffect(() => {
     let active = true;
-    async function fetchBookedSlots() {
-      if (!supabase) return;
+    async function fetchFullSlots() {
       setLoadingSlots(true);
       setBookedSlots([]);
       try {
-        const { data, error } = await supabase.rpc('get_booked_slots', {
-          target_date: selectedDate,
-          target_channel: channel,
-        });
-        if (!error && Array.isArray(data) && active) {
-          const taken = data.map((row: { time_slot: string }) => row.time_slot);
-          setBookedSlots(taken);
+        let fullList: string[] | null = null;
+
+        // 1. Primary path: Vercel API (/api/bookings/slots) enforces dynamic 2/hr default + overrides
+        try {
+          const res = await fetch(
+            `/api/bookings/slots?date=${encodeURIComponent(selectedDate)}&dateIso=${encodeURIComponent(
+              selectedDateObj.isoKey
+            )}&channel=${encodeURIComponent(channel)}`
+          );
+          const ct = res.headers.get('content-type') || '';
+          if (res.ok && ct.includes('application/json')) {
+            const json = await res.json();
+            if (json?.ok && Array.isArray(json.fullSlots)) {
+              fullList = json.fullSlots as string[];
+            }
+          }
+        } catch {
+          // Local dev without Vercel API -> fall through to Supabase RPC
+        }
+
+        // 2. Fallback path: Supabase SECURITY DEFINER RPC (returns ONLY full slots, hides quota numbers)
+        if (fullList === null && supabase) {
+          let { data, error } = await supabase.rpc('get_booked_slots', {
+            target_date: selectedDate,
+            target_channel: channel,
+            target_date_iso: selectedDateObj.isoKey,
+          });
+          if (error) {
+            const legacy = await supabase.rpc('get_booked_slots', {
+              target_date: selectedDate,
+              target_channel: channel,
+            });
+            data = legacy.data;
+            error = legacy.error;
+          }
+          if (!error && Array.isArray(data)) {
+            fullList = data.map((row: { time_slot: string }) => row.time_slot);
+          }
+        }
+
+        if (fullList && active) {
+          setBookedSlots(fullList);
           setSelectedSlot((prev) => {
-            if (taken.includes(prev)) {
-              const available = ALL_SERVICE_SLOTS.find((s) => !taken.includes(s));
+            if (fullList!.includes(prev)) {
+              const available = ALL_SERVICE_SLOTS.find((s) => !fullList!.includes(s));
               return available ?? prev;
             }
             return prev;
@@ -630,11 +673,92 @@ export function BookingScreen({
         if (active) setLoadingSlots(false);
       }
     }
-    fetchBookedSlots();
+    fetchFullSlots();
     return () => {
       active = false;
     };
-  }, [selectedDate]);
+  }, [selectedDate, selectedDateObj.isoKey]);
+
+  const phoneDigits = phone.replace(/\D/g, '');
+
+  // Privacy-preserving phone check against database:
+  // If found -> auto-display "เคยเข้ารับบริการแล้ว"; if not found -> expand First-time vs Returning selector (same UX as Year Level!)
+  useEffect(() => {
+    if (isRescheduleMode) return;
+    if (phoneDigits.length < 9) {
+      setPhoneLookupStatus('idle');
+      setVisitHistory('');
+      return;
+    }
+
+    let active = true;
+    setPhoneLookupStatus('checking');
+
+    const timer = window.setTimeout(async () => {
+      let found: boolean | null = null;
+
+      // 1. Primary path: Vercel API (/api/bookings/check-phone) -> returns ONLY { found: boolean }
+      try {
+        const res = await fetch('/api/bookings/check-phone', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ phone: phoneDigits }),
+        });
+        const ct = res.headers.get('content-type') || '';
+        if (res.ok && ct.includes('application/json')) {
+          const json = await res.json();
+          if (json?.ok && typeof json.found === 'boolean') {
+            found = json.found;
+          }
+        }
+      } catch {
+        // Local dev without /api -> fallback below
+      }
+
+      // 2. Fallback path: Supabase SECURITY DEFINER RPC (returns ONLY boolean)
+      if (found === null && supabase) {
+        try {
+          const { data, error } = await supabase.rpc('check_returning_phone', {
+            target_phone: phoneDigits,
+          });
+          if (!error && typeof data === 'boolean') {
+            found = data;
+          }
+        } catch {
+          // ignore
+        }
+      }
+
+      // 3. Offline local fallback (when running purely locally without DB RPC)
+      if (found === null) {
+        try {
+          const localList = JSON.parse(
+            localStorage.getItem('nmu_smile_local_appointments') || '[]'
+          ) as { contact?: string }[];
+          found = localList.some(
+            (item) => String(item.contact || '').replace(/\D/g, '') === phoneDigits
+          );
+        } catch {
+          found = false;
+        }
+      }
+
+      if (!active) return;
+
+      if (found) {
+        setPhoneLookupStatus('found');
+        setVisitHistory('returning');
+      } else {
+        setPhoneLookupStatus('not_found');
+        setVisitHistory((prev) => (prev === 'first_time' || prev === 'returning' ? prev : ''));
+      }
+    }, 420);
+
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [phoneDigits, isRescheduleMode]);
 
   const availableSlotCount = useMemo(
     () => ALL_SERVICE_SLOTS.filter((s) => !bookedSlots.includes(s)).length,
@@ -643,7 +767,6 @@ export function BookingScreen({
   const allSlotsFull = !loadingSlots && availableSlotCount === 0;
   const isSelectedSlotTaken = bookedSlots.includes(selectedSlot);
 
-  const phoneDigits = phone.replace(/\D/g, '');
   const nicknameError =
     (touched.nickname || attemptedSubmit) && !nickname.trim()
       ? 'กรุณาระบุชื่อเล่นหรือนามแฝงที่อยากให้เจ้าหน้าที่เรียก'
@@ -656,6 +779,12 @@ export function BookingScreen({
         : phoneDigits.length < 9
           ? 'กรุณาระบุเบอร์โทรศัพท์ให้ครบอย่างน้อย 9–10 หลัก'
           : null
+      : null;
+
+  const requiresVisitHistorySelection = phoneLookupStatus === 'not_found';
+  const visitHistoryError =
+    requiresVisitHistorySelection && (touched.visitHistory || attemptedSubmit) && !visitHistory
+      ? 'กรุณาระบุว่าเป็นการเข้ารับบริการครั้งแรก หรือเคยเข้ารับบริการแล้ว'
       : null;
 
   const affiliationError =
@@ -676,6 +805,8 @@ export function BookingScreen({
   const isStep2Complete = Boolean(
     nickname.trim() &&
       phoneDigits.length >= 9 &&
+      phoneLookupStatus !== 'checking' &&
+      Boolean(visitHistory) &&
       affiliation &&
       (!requiresYearLevel || yearLevel)
   );
@@ -692,12 +823,20 @@ export function BookingScreen({
   const resetFormFields = () => {
     setNickname('');
     setPhone('');
+    setPhoneLookupStatus('idle');
+    setVisitHistory('');
     setAffiliation('');
     setYearLevel('');
     setLanguage('th');
     setNote('');
     setAttachScreeningConsent(false);
-    setTouched({ nickname: false, phone: false, affiliation: false, yearLevel: false });
+    setTouched({
+      nickname: false,
+      phone: false,
+      affiliation: false,
+      yearLevel: false,
+      visitHistory: false,
+    });
     setAttemptedSubmit(false);
     setSubmitError(null);
     setCopiedRef(false);
@@ -777,6 +916,7 @@ export function BookingScreen({
           userRole: rescheduleTarget.user_role || 'student',
           affiliation: rescheduleTarget.affiliation || '-',
           yearLevel: rescheduleTarget.year_level || '',
+          visitHistory: 'returning',
           language: rescheduleTarget.preferred_language === 'en' ? 'en' : 'th',
           isHighRisk: false,
           lineSent: Boolean(json.lineSent),
@@ -799,6 +939,8 @@ export function BookingScreen({
     if (
       !nickname.trim() ||
       phoneDigits.length < 9 ||
+      phoneLookupStatus === 'checking' ||
+      (requiresVisitHistorySelection && !visitHistory) ||
       !affiliation ||
       (requiresYearLevel && !yearLevel) ||
       isSelectedSlotTaken ||
@@ -813,10 +955,14 @@ export function BookingScreen({
     const cleanNickname = nickname.trim();
     const cleanPhone = phone.trim();
     const rawNote = note.trim();
+    const effectiveVisitHistory: VisitHistoryChoice =
+      visitHistory || (phoneLookupStatus === 'found' ? 'returning' : 'first_time');
+    const visitHistoryLabel =
+      effectiveVisitHistory === 'returning' ? 'เคยเข้ารับบริการแล้ว' : 'เข้ารับบริการครั้งแรก';
     const roleLabel = userRole === 'staff' ? 'บุคลากร' : 'นักศึกษา';
     const langLabel = language === 'en' ? 'English' : 'ภาษาไทย';
     const affLabel = requiresYearLevel ? `${affiliation} (${yearLevel})` : affiliation;
-    const profileMeta = `[ประเภท: ${roleLabel} | สังกัด: ${affLabel} | ภาษาสื่อสาร: ${langLabel}]`;
+    const profileMeta = `[ประเภท: ${roleLabel} | สังกัด: ${affLabel} | ประวัติ: ${visitHistoryLabel} | ภาษาสื่อสาร: ${langLabel}]`;
 
     const attachedSummary =
       attachScreeningConsent && lastResult
@@ -852,6 +998,7 @@ export function BookingScreen({
             affiliation,
             yearLevel: requiresYearLevel ? yearLevel : '',
             preferredLanguage: language,
+            visitHistory: effectiveVisitHistory,
             note: cleanNote,
             isHighRisk,
             lineUserId: liffState.lineUserId,
@@ -900,6 +1047,7 @@ export function BookingScreen({
           affiliation,
           year_level: requiresYearLevel ? yearLevel : '',
           preferred_language: language,
+          visit_history: effectiveVisitHistory,
           note: cleanNote,
           is_high_risk: isHighRisk,
           line_user_id: liffState.lineUserId,
@@ -909,7 +1057,7 @@ export function BookingScreen({
         let { error } = await supabase.from('appointments').insert([fullPayload]);
 
         if (error && error.message.toLowerCase().includes('column')) {
-          const { user_role: _omit, ...midPayload } = fullPayload;
+          const { user_role: _omit, visit_history: _omitVh, ...midPayload } = fullPayload;
           const retryMid = await supabase.from('appointments').insert([midPayload]);
           error = retryMid.error;
 
@@ -943,8 +1091,6 @@ export function BookingScreen({
         }
       }
 
-      setBookedSlots((prev) => (prev.includes(selectedSlot) ? prev : [...prev, selectedSlot]));
-
       const localRecord = {
         refCode: finalRefCode,
         channel,
@@ -956,6 +1102,7 @@ export function BookingScreen({
         userRole,
         affiliation,
         yearLevel: requiresYearLevel ? yearLevel : '',
+        visitHistory: effectiveVisitHistory,
         language,
         note: cleanNote,
         isHighRisk,
@@ -980,6 +1127,7 @@ export function BookingScreen({
         userRole,
         affiliation,
         yearLevel: requiresYearLevel ? yearLevel : '',
+        visitHistory: effectiveVisitHistory,
         language,
         isHighRisk,
         lineSent,
@@ -1748,6 +1896,85 @@ export function BookingScreen({
                   </div>
                 </div>
 
+                {/* Conditional Visit History Pop-Out Box (Matches Year Level UI!) */}
+                {phoneLookupStatus === 'checking' && (
+                  <div className="p-3.5 rounded-2xl bg-k-cream/85 border border-k-border flex items-center gap-2.5 text-xs font-bold text-k-slate animate-fadeIn">
+                    <Loader2 className="w-4 h-4 animate-spin text-k-blue shrink-0" />
+                    <span>กำลังตรวจสอบประวัติการรับบริการจากเบอร์โทรศัพท์...</span>
+                  </div>
+                )}
+
+                {phoneLookupStatus === 'found' && (
+                  <div className="p-3.5 rounded-2xl bg-k-mint-soft/85 border-2 border-k-mint/45 flex items-start gap-2.5 animate-fadeIn">
+                    <div className="w-8 h-8 rounded-xl bg-k-mint text-white flex items-center justify-center shrink-0 mt-0.5">
+                      <CheckCircle2 className="w-4 h-4" />
+                    </div>
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-xs font-extrabold text-k-mint-deep">
+                          เคยเข้ารับบริการแล้ว
+                        </span>
+                        <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-white text-k-mint-deep border border-k-mint/35">
+                          พบประวัติในระบบ
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-k-ink/80 font-medium leading-relaxed">
+                        ระบบตรวจสอบจากเบอร์โทรศัพท์พบว่าคุณเคยมีประวัติการนัดหมายกับศูนย์ศุภรแล้ว ยินดีต้อนรับกลับมาดูแลใจกันต่อนะครับ
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                {phoneLookupStatus === 'not_found' && (
+                  <div className="space-y-2 p-3.5 rounded-2xl bg-k-cream/85 border border-k-border animate-fadeIn">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <label className="text-xs font-extrabold text-k-ink flex items-center gap-1.5">
+                        <History className="w-3.5 h-3.5 text-k-blue" />
+                        ประวัติการเข้ารับบริการที่ศูนย์ศุภร <span className="text-k-coral">*</span>
+                      </label>
+                      <span className="text-[10px] font-bold text-k-muted">
+                        ยังไม่พบประวัติจากเบอร์นี้ในระบบออนไลน์
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {(
+                        [
+                          { id: 'first_time', label: 'เข้ารับบริการครั้งแรก' },
+                          {
+                            id: 'returning',
+                            label: 'เคยเข้ารับบริการแล้ว (อย่างน้อย 1 ครั้ง)',
+                          },
+                        ] as const
+                      ).map((opt) => {
+                        const isSelected = visitHistory === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => {
+                              setVisitHistory(opt.id);
+                              setTouched((prev) => ({ ...prev, visitHistory: true }));
+                            }}
+                            aria-pressed={isSelected}
+                            className={`py-2.5 px-3 rounded-xl text-xs font-extrabold border-2 transition-all active:scale-95 text-center ${
+                              isSelected
+                                ? 'bg-k-ink border-k-ink text-white shadow-xs'
+                                : 'bg-white border-k-border text-k-ink hover:border-k-blue/50 hover:bg-k-blue-soft/30'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {visitHistoryError && (
+                      <p className="text-[11px] text-k-coral-deep font-semibold flex items-center gap-1">
+                        <AlertCircle className="w-3 h-3 shrink-0" /> {visitHistoryError}
+                      </p>
+                    )}
+                  </div>
+                )}
+
                 {/* Communication Language Selector (Thai / English with Circular Flags) */}
                 <div className="space-y-2">
                   <label className="text-xs font-extrabold text-k-ink flex items-center gap-1.5">
@@ -1880,6 +2107,11 @@ export function BookingScreen({
               {!isRescheduleMode && (
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white border border-k-border text-[11px] font-extrabold text-k-ink">
                   {userRole === 'staff' ? 'บุคลากร' : 'นักศึกษา'}
+                </span>
+              )}
+              {!isRescheduleMode && visitHistory && (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-k-mint-soft text-[11px] font-extrabold text-k-mint-deep">
+                  {visitHistory === 'returning' ? 'เคยรับบริการแล้ว' : 'ครั้งแรก'}
                 </span>
               )}
               {nickname.trim() && (
@@ -2095,6 +2327,17 @@ export function BookingScreen({
                   <span className="font-bold text-k-ink">เบอร์โทรศัพท์:</span> {confirmedReceipt.contact}
                 </span>
               </p>
+              {confirmedReceipt.visitHistory && (
+                <p className="flex items-center gap-2.5">
+                  <History className="w-4 h-4 text-k-blue shrink-0" />
+                  <span>
+                    <span className="font-bold text-k-ink">ประวัติรับบริการ:</span>{' '}
+                    {confirmedReceipt.visitHistory === 'returning'
+                      ? 'เคยเข้ารับบริการแล้ว'
+                      : 'เข้ารับบริการครั้งแรก'}
+                  </span>
+                </p>
+              )}
             </div>
 
             <div className="flex items-center justify-center gap-1.5 text-[11px] text-k-mint-deep font-bold">

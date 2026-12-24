@@ -6,6 +6,7 @@ import {
   resolvePublicBaseUrl,
 } from '../_lib/lineClient.js';
 import { buildBookingConfirmFlex } from '../_lib/lineFlex.js';
+import { getFullSlotsForDate } from '../_lib/slotQuota.js';
 
 interface RescheduleBody {
   bookingId: string;
@@ -105,19 +106,20 @@ export async function POST(request: Request): Promise<Response> {
       );
     }
 
-    // Check target slot availability
-    const { data: existingSlots } = await supabase.rpc('get_booked_slots', {
-      target_date: appointmentDate,
-      target_channel: existing.channel || 'onsite',
-    });
-
-    if (Array.isArray(existingSlots)) {
-      const taken = existingSlots.map((r: { time_slot: string }) => r.time_slot);
-      const isSameSlot =
-        existing.appointment_date === appointmentDate && existing.time_slot === timeSlot;
-      if (!isSameSlot && taken.includes(timeSlot)) {
+    // Check target slot availability against dynamic quota (excluding this booking itself)
+    const isSameSlot =
+      existing.appointment_date === appointmentDate && existing.time_slot === timeSlot;
+    if (!isSameSlot) {
+      const fullSlots = await getFullSlotsForDate(
+        supabase,
+        appointmentDate,
+        appointmentDateIso,
+        existing.channel || 'onsite',
+        bookingId
+      );
+      if (fullSlots.includes(timeSlot)) {
         return Response.json(
-          { ok: false, error: 'ช่วงเวลาใหม่มีผู้จองแล้ว กรุณาเลือกเวลาอื่นครับ' },
+          { ok: false, error: 'ช่วงเวลาใหม่คิวเต็มแล้ว กรุณาเลือกเวลาอื่นครับ' },
           { status: 409 }
         );
       }

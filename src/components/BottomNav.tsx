@@ -1,6 +1,6 @@
 import { Home, ClipboardCheck, Wind, Calendar, HelpCircle } from 'lucide-react';
 
-export type TabType = 'home' | 'assessment' | 'relief' | 'summary' | 'booking' | 'faq' | 'admin';
+export type TabType = 'home' | 'assessment' | 'relief' | 'summary' | 'booking' | 'faq' | 'admin' | 'feedback';
 
 interface BottomNavProps {
   currentTab: TabType;

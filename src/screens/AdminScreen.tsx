@@ -3,7 +3,7 @@ import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { Mascot } from '../components/Mascot';
 import { Button } from '../components/Button';
 import { LineFlexPreview } from '../components/LineFlexPreview';
-import { AdminAnalytics } from '../components/AdminAnalytics';
+import { AdminAnalytics, AnalyticsFeedbackRow } from '../components/AdminAnalytics';
 import {
   AffiliationCategory,
   AffiliationOptionRecord,
@@ -56,14 +56,29 @@ import {
   GraduationCap,
   Briefcase,
   Radio,
+  Minus,
+  Users,
+  History,
+  Save,
+  RotateCcw,
 } from 'lucide-react';
 
 interface AdminScreenProps {
   onBack: () => void;
+  onOpenFeedbackPreview?: () => void;
 }
 
 type AppointmentStatus = 'pending' | 'confirmed' | 'completed' | 'cancelled' | 'rescheduled';
-type AdminWorkspaceTab = 'queue' | 'analytics' | 'affiliations';
+type AdminWorkspaceTab = 'queue' | 'analytics' | 'quotas' | 'affiliations';
+
+interface SlotQuotaOverrideRecord {
+  id: string;
+  date_iso: string;
+  time_slot: string; // '__ALL__' or exact slot like '09:00 - 10:00'
+  capacity: number;
+  note?: string;
+  updated_at?: string;
+}
 
 interface AppointmentRecord {
   id: string;
@@ -78,6 +93,7 @@ interface AppointmentRecord {
   affiliation?: string;
   year_level?: string;
   preferred_language?: string;
+  visit_history?: 'first_time' | 'returning' | '';
   note: string;
   is_high_risk: boolean;
   line_user_id?: string | null;
@@ -151,7 +167,20 @@ function formatShortTime(iso?: string | null): string {
   return d.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
 }
 
-export function AdminScreen({ onBack }: AdminScreenProps) {
+function getNextServiceDayIso(): string {
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  d.setDate(d.getDate() + 1);
+  while (!isServiceDayDate(d)) {
+    d.setDate(d.getDate() + 1);
+  }
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+export function AdminScreen({ onBack, onOpenFeedbackPreview }: AdminScreenProps) {
   const [sessionEmail, setSessionEmail] = useState<string | null>(null);
   const [checkingAuth, setCheckingAuth] = useState(true);
 
@@ -171,6 +200,16 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
     DEFAULT_AFFILIATION_OPTIONS
   );
   const [affTableReady, setAffTableReady] = useState<boolean>(true);
+  const [anonymousFeedbacks, setAnonymousFeedbacks] = useState<AnalyticsFeedbackRow[]>([]);
+  const [defaultSlotCapacity, setDefaultSlotCapacity] = useState<number>(2);
+  const [draftDefaultCapacity, setDraftDefaultCapacity] = useState<number>(2);
+  const [quotaOverrides, setQuotaOverrides] = useState<SlotQuotaOverrideRecord[]>([]);
+  const [quotaTablesReady, setQuotaTablesReady] = useState<boolean>(true);
+  const [quotaDateIso, setQuotaDateIso] = useState<string>(getNextServiceDayIso);
+  const [draftDaySlots, setDraftDaySlots] = useState<Record<string, number>>({});
+  const [draftDayNote, setDraftDayNote] = useState<string>('');
+  const [savingDefaultQuota, setSavingDefaultQuota] = useState(false);
+  const [savingDayQuota, setSavingDayQuota] = useState(false);
   const [realtimeLive, setRealtimeLive] = useState<boolean>(false);
 
   const [loadingData, setLoadingData] = useState(false);
@@ -249,7 +288,7 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
         if (error) throw new Error(error.message);
         setAppointments((data as AppointmentRecord[]) || []);
 
-        const [notesRes, evalsRes, affRes] = await Promise.all([
+        const [notesRes, evalsRes, affRes, fbRes, settingsRes, overridesRes] = await Promise.all([
           supabase.from('visit_notes').select('*').order('created_at', { ascending: false }),
           supabase.from('evaluations').select('*'),
           supabase
@@ -257,6 +296,19 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
             .select('*')
             .order('sort_order', { ascending: true })
             .order('name', { ascending: true }),
+          supabase
+            .from('anonymous_feedback')
+            .select('*')
+            .order('created_at', { ascending: false }),
+          supabase
+            .from('booking_settings')
+            .select('*')
+            .eq('id', 1)
+            .maybeSingle(),
+          supabase
+            .from('slot_quota_overrides')
+            .select('*')
+            .order('date_iso', { ascending: true }),
         ]);
 
         if (!notesRes.error && Array.isArray(notesRes.data)) {
@@ -282,6 +334,23 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
           }
         } else if (affRes.error) {
           setAffTableReady(false);
+        }
+
+        if (!fbRes.error && Array.isArray(fbRes.data)) {
+          setAnonymousFeedbacks(fbRes.data as AnalyticsFeedbackRow[]);
+        }
+
+        if (!settingsRes.error && !overridesRes.error) {
+          setQuotaTablesReady(true);
+          const cap =
+            settingsRes.data && typeof settingsRes.data.default_slot_capacity === 'number'
+              ? settingsRes.data.default_slot_capacity
+              : 2;
+          setDefaultSlotCapacity(cap);
+          if (!silent) setDraftDefaultCapacity(cap);
+          setQuotaOverrides((overridesRes.data as SlotQuotaOverrideRecord[]) || []);
+        } else if (settingsRes.error || overridesRes.error) {
+          setQuotaTablesReady(false);
         }
 
         setLastUpdated(
@@ -328,6 +397,27 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'affiliation_options' },
+        () => {
+          fetchAppointments(true);
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'anonymous_feedback' },
+        () => {
+          fetchAppointments(true);
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'slot_quota_overrides' },
+        () => {
+          fetchAppointments(true);
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'booking_settings' },
         () => {
           fetchAppointments(true);
         }
@@ -478,6 +568,136 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
       setDataError('ไม่สามารถลบรายการได้ กรุณาลองใหม่');
     } finally {
       setUpdatingId(null);
+    }
+  };
+
+  // Sync per-date quota editor draft whenever selected date or overrides change
+  useEffect(() => {
+    const dayRows = quotaOverrides.filter((o) => o.date_iso === quotaDateIso);
+    const wholeDay = dayRows.find((o) => o.time_slot === '__ALL__');
+    const nextDraft: Record<string, number> = {};
+    for (const slot of ALL_SERVICE_SLOTS) {
+      const exact = dayRows.find((o) => o.time_slot === slot);
+      nextDraft[slot] = exact
+        ? exact.capacity
+        : wholeDay
+          ? wholeDay.capacity
+          : defaultSlotCapacity;
+    }
+    setDraftDaySlots(nextDraft);
+    const anyNote = dayRows.find((o) => o.note && o.note.trim())?.note || '';
+    setDraftDayNote(anyNote);
+  }, [quotaDateIso, quotaOverrides, defaultSlotCapacity]);
+
+  // =========================================================================
+  // Hidden Slot Quota Manager Handlers (Default 2/hr + Per-Date / Per-Hour)
+  // =========================================================================
+  const handleSaveDefaultQuota = async () => {
+    if (!supabase || !quotaTablesReady) {
+      setDataError('กรุณารันไฟล์ supabase_setup.sql ล่าสุดใน Supabase SQL Editor ก่อนตั้งค่าโควต้าครับ');
+      return;
+    }
+    setSavingDefaultQuota(true);
+    setDataError(null);
+    try {
+      const { error } = await supabase.from('booking_settings').upsert(
+        [
+          {
+            id: 1,
+            default_slot_capacity: draftDefaultCapacity,
+            updated_by: sessionEmail || '',
+            updated_at: new Date().toISOString(),
+          },
+        ],
+        { onConflict: 'id' }
+      );
+      if (error) throw new Error(error.message);
+      setDefaultSlotCapacity(draftDefaultCapacity);
+      setActionToast(
+        `อัปเดตโควต้ามาตรฐานเป็น ${draftDefaultCapacity} คน / ชั่วโมง เรียบร้อยแล้วครับ (ไม่แสดงตัวเลขให้ผู้ใช้เห็น)`
+      );
+    } catch (err) {
+      setDataError(err instanceof Error ? err.message : 'ไม่สามารถบันทึกโควต้ามาตรฐานได้');
+    } finally {
+      setSavingDefaultQuota(false);
+    }
+  };
+
+  const handleSaveDaySlotQuotas = async () => {
+    if (!supabase || !quotaTablesReady || !quotaDateIso) {
+      setDataError('กรุณารันไฟล์ supabase_setup.sql ล่าสุดใน Supabase SQL Editor ก่อนตั้งค่าโควต้ารายวันครับ');
+      return;
+    }
+    setSavingDayQuota(true);
+    setDataError(null);
+    try {
+      // Remove previous overrides for this date, then upsert exact overrides that differ from default (or all if note set)
+      const { error: delErr } = await supabase
+        .from('slot_quota_overrides')
+        .delete()
+        .eq('date_iso', quotaDateIso);
+      if (delErr) throw new Error(delErr.message);
+
+      const cleanNote = draftDayNote.trim();
+      const rowsToInsert = ALL_SERVICE_SLOTS.filter(
+        (slot) => (draftDaySlots[slot] ?? defaultSlotCapacity) !== defaultSlotCapacity || Boolean(cleanNote)
+      ).map((slot) => ({
+        date_iso: quotaDateIso,
+        time_slot: slot,
+        capacity: draftDaySlots[slot] ?? defaultSlotCapacity,
+        note: cleanNote,
+        updated_at: new Date().toISOString(),
+      }));
+
+      if (rowsToInsert.length > 0) {
+        const { error: insErr } = await supabase
+          .from('slot_quota_overrides')
+          .insert(rowsToInsert);
+        if (insErr) throw new Error(insErr.message);
+      }
+
+      await fetchAppointments(true);
+      setActionToast(
+        rowsToInsert.length > 0
+          ? `บันทึกโควต้าพิเศษวันที่ ${formatIsoToThaiDisplay(quotaDateIso)} เรียบร้อยแล้วครับ`
+          : `รีเซ็ตวันที่ ${formatIsoToThaiDisplay(quotaDateIso)} กลับไปใช้ค่ามาตรฐาน (${defaultSlotCapacity} คน/ชม.) แล้วครับ`
+      );
+    } catch (err) {
+      setDataError(err instanceof Error ? err.message : 'ไม่สามารถบันทึกโควต้ารายวันได้');
+    } finally {
+      setSavingDayQuota(false);
+    }
+  };
+
+  const handleResetDayQuota = async (targetDateIso: string) => {
+    if (!supabase || !quotaTablesReady) return;
+    setSavingDayQuota(true);
+    setDataError(null);
+    try {
+      const { error } = await supabase
+        .from('slot_quota_overrides')
+        .delete()
+        .eq('date_iso', targetDateIso);
+      if (error) throw new Error(error.message);
+      await fetchAppointments(true);
+      setActionToast(
+        `คืนค่าโควต้าวันที่ ${formatIsoToThaiDisplay(targetDateIso)} กลับเป็นค่ามาตรฐานแล้วครับ`
+      );
+    } catch (err) {
+      setDataError(err instanceof Error ? err.message : 'ไม่สามารถรีเซ็ตโควต้าได้');
+    } finally {
+      setSavingDayQuota(false);
+    }
+  };
+
+  const handleDeleteAnonymousFeedback = async (id: string) => {
+    if (!supabase) return;
+    try {
+      const { error } = await supabase.from('anonymous_feedback').delete().eq('id', id);
+      if (error) throw new Error(error.message);
+      setAnonymousFeedbacks((prev) => prev.filter((item) => item.id !== id));
+    } catch {
+      setDataError('ไม่สามารถลบข้อความข้อเสนอแนะได้');
     }
   };
 
@@ -794,6 +1014,7 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
       'นามแฝง',
       'ติดต่อ',
       'ภาษาสื่อสาร',
+      'ประวัติรับบริการ',
       'เร่งด่วน',
       'สถานะ',
       'ยืนยันผ่าน',
@@ -811,6 +1032,11 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
       `"${(a.nickname || '').replace(/"/g, '""')}"`,
       `"${(a.contact || '').replace(/"/g, '""')}"`,
       a.preferred_language === 'en' ? 'English' : 'ภาษาไทย',
+      a.visit_history === 'returning'
+        ? 'เคยเข้ารับบริการแล้ว'
+        : a.visit_history === 'first_time'
+          ? 'ครั้งแรก'
+          : '-',
       a.is_high_risk ? 'เร่งด่วน (High Risk)' : 'ปกติ',
       a.status,
       a.confirmed_via === 'line' ? 'LINE OA' : a.confirmed_via === 'admin' ? 'Admin' : '-',
@@ -858,12 +1084,16 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
   );
 
   const scheduleSummary = useMemo(() => {
-    const map: Record<string, { count: number; hasUrgent: boolean }> = {};
+    const map: Record<string, { count: number; hasUrgent: boolean; iso?: string | null }> = {};
     appointments
       .filter((a) => a.status === 'pending' || a.status === 'confirmed')
       .forEach((a) => {
         if (!map[a.appointment_date]) {
-          map[a.appointment_date] = { count: 0, hasUrgent: false };
+          map[a.appointment_date] = {
+            count: 0,
+            hasUrgent: false,
+            iso: a.appointment_date_iso,
+          };
         }
         map[a.appointment_date].count += 1;
         if (a.is_high_risk) {
@@ -872,6 +1102,53 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
       });
     return Object.entries(map);
   }, [appointments]);
+
+  // Helper: computes total daily quota for a given ISO date (sum across all 5 hourly slots)
+  const getDailyCapacityForDate = useCallback(
+    (dateIso?: string | null): number => {
+      if (!dateIso) return DAILY_SLOT_CAPACITY * defaultSlotCapacity;
+      const dayRows = quotaOverrides.filter((o) => o.date_iso === dateIso);
+      const wholeDay = dayRows.find((o) => o.time_slot === '__ALL__');
+      return ALL_SERVICE_SLOTS.reduce((sum, slot) => {
+        const exact = dayRows.find((o) => o.time_slot === slot);
+        const cap = exact ? exact.capacity : wholeDay ? wholeDay.capacity : defaultSlotCapacity;
+        return sum + cap;
+      }, 0);
+    },
+    [quotaOverrides, defaultSlotCapacity]
+  );
+
+  // Active booked counts per slot for the currently selected Quota Manager date
+  const bookedBySlotOnQuotaDate = useMemo(() => {
+    const thaiDisplay = formatIsoToThaiDisplay(quotaDateIso);
+    const counts: Record<string, number> = {};
+    appointments
+      .filter(
+        (a) =>
+          (a.status === 'pending' || a.status === 'confirmed') &&
+          (a.appointment_date_iso === quotaDateIso || a.appointment_date === thaiDisplay)
+      )
+      .forEach((a) => {
+        counts[a.time_slot] = (counts[a.time_slot] || 0) + 1;
+      });
+    return counts;
+  }, [appointments, quotaDateIso]);
+
+  // Group saved overrides by date_iso for clean summary list
+  const overrideSummaryByDate = useMemo(() => {
+    const byDate: Record<string, { dateIso: string; slots: Record<string, number>; note: string }> =
+      {};
+    for (const row of quotaOverrides) {
+      if (!byDate[row.date_iso]) {
+        byDate[row.date_iso] = { dateIso: row.date_iso, slots: {}, note: '' };
+      }
+      byDate[row.date_iso].slots[row.time_slot] = row.capacity;
+      if (row.note && !byDate[row.date_iso].note) {
+        byDate[row.date_iso].note = row.note;
+      }
+    }
+    return Object.values(byDate).sort((a, b) => a.dateIso.localeCompare(b.dateIso));
+  }, [quotaOverrides]);
 
   const filteredAppointments = useMemo(() => {
     return appointments.filter((item) => {
@@ -1121,7 +1398,7 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
 
         {showLinePreview && (
           <div className="w-full max-w-2xl self-center animate-fadeIn">
-            <LineFlexPreview compact />
+            <LineFlexPreview compact onOpenFeedbackPreview={onOpenFeedbackPreview} />
           </div>
         )}
       </div>
@@ -1297,26 +1574,32 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
         </div>
       </div>
 
-      {/* 2. Primary 3-Tab Workspace Switcher */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 bg-white p-2 rounded-squircle border-2 border-k-border shadow-card-clean">
+      {/* 2. Primary 4-Tab Workspace Switcher */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 bg-white p-2 rounded-squircle border-2 border-k-border shadow-card-clean">
         {(
           [
             {
               id: 'queue',
               label: 'จัดการนัดหมาย',
-              sub: `คิวเปิดอยู่ ${stats.pending + stats.confirmed} • ทั้งหมด ${stats.total}`,
+              sub: `เปิดอยู่ ${stats.pending + stats.confirmed} • ทั้งหมด ${stats.total}`,
               icon: ClipboardList,
             },
             {
               id: 'analytics',
-              label: 'สถิติ & Data Science',
-              sub: 'ข้อมูลทั่วไป + วิเคราะห์เชิงลึกจัดเต็ม',
+              label: 'สถิติ & ข้อเสนอแนะ',
+              sub: `Data Science • รีวิว & ข้อเสนอแนะ (${anonymousFeedbacks.length})`,
               icon: BarChart3,
             },
             {
+              id: 'quotas',
+              label: 'ตั้งค่าโควต้าคิว',
+              sub: `มาตรฐาน ${defaultSlotCapacity} คน/ชม. • พิเศษ ${overrideSummaryByDate.length} วัน`,
+              icon: Users,
+            },
+            {
               id: 'affiliations',
-              label: 'จัดการสังกัด / อบรมระยะสั้น',
-              sub: `เปิดแสดง ${affiliationOptions.filter((o) => o.is_active).length} / ${affiliationOptions.length} รายการ`,
+              label: 'สังกัด / อบรมระยะสั้น',
+              sub: `แสดง ${affiliationOptions.filter((o) => o.is_active).length} / ${affiliationOptions.length} รายการ`,
               icon: SlidersHorizontal,
             },
           ] as { id: AdminWorkspaceTab; label: string; sub: string; icon: typeof ClipboardList }[]
@@ -1359,7 +1642,7 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
       {/* Collapsible Interactive LINE OA Flex Card Preview */}
       {showLinePreview && (
         <div className="animate-fadeIn">
-          <LineFlexPreview />
+          <LineFlexPreview onOpenFeedbackPreview={onOpenFeedbackPreview} />
         </div>
       )}
 
@@ -1399,14 +1682,358 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
       )}
 
       {/* ===================================================================== */}
-      {/* TAB 2: STAFF STATISTICS & DATA SCIENCE DEEP DIVE                      */}
+      {/* TAB 2: STAFF STATISTICS, DATA SCIENCE & ANONYMOUS FEEDBACK            */}
       {/* ===================================================================== */}
       {activeTab === 'analytics' && (
         <AdminAnalytics
           appointments={appointments}
           evaluationsMap={evaluationsMap}
           affiliationOptions={affiliationOptions}
+          anonymousFeedbacks={anonymousFeedbacks}
+          onDeleteFeedback={handleDeleteAnonymousFeedback}
         />
+      )}
+
+      {/* ===================================================================== */}
+      {/* TAB 3: STAFF HIDDEN SLOT QUOTA MANAGER (Default 2/hr + Per-Day/Hour)  */}
+      {/* ===================================================================== */}
+      {activeTab === 'quotas' && (
+        <div className="space-y-5 animate-fadeIn">
+          {!quotaTablesReady && (
+            <div className="p-4 rounded-2xl bg-k-yellow-soft border-2 border-k-yellow/60 text-xs text-k-ink space-y-1">
+              <p className="font-extrabold text-k-yellow-deep flex items-center gap-1.5">
+                <AlertTriangle className="w-4 h-4 shrink-0" /> ยังไม่พบตาราง booking_settings / slot_quota_overrides ใน Supabase
+              </p>
+              <p className="font-medium leading-relaxed">
+                กรุณารันไฟล์ <code className="font-bold">supabase_setup.sql</code> ล่าสุดใน Supabase SQL Editor เพื่อบันทึกการปรับโควต้าถาวรครับ (ระหว่างนี้ระบบ API ใช้ค่าเริ่มต้น 2 คน/ชั่วโมง ให้อัตโนมัติ)
+              </p>
+            </div>
+          )}
+
+          {/* Card A: Global Default Hourly Quota */}
+          <div className="bg-white rounded-squircle-lg p-5 sm:p-6 border-2 border-k-border shadow-card-clean space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-start sm:items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-k-blue-soft text-k-blue-deep flex items-center justify-center shrink-0">
+                  <Users className="w-5 h-5" />
+                </div>
+                <div>
+                  <h2 className="text-sm sm:text-base font-extrabold text-k-ink">
+                    โควต้ามาตรฐานต่อชั่วโมง (ใช้ทุกวันทำการที่ไม่ได้ปรับพิเศษ)
+                  </h2>
+                  <p className="text-[11px] text-k-muted font-medium">
+                    ตั้งต้นไว้ที่ 2 คน / ชั่วโมง — ตัวเลขโควต้านี้ซ่อนจากผู้รับบริการ 100% (หน้าจองแสดงเพียง &quot;ว่าง&quot; หรือ &quot;เต็มแล้ว&quot;)
+                  </p>
+                </div>
+              </div>
+              <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-k-mint-soft text-k-mint-deep text-[10px] font-extrabold shrink-0 self-start sm:self-center">
+                <EyeOff className="w-3.5 h-3.5" /> ซ่อนจากผู้ใช้ 100%
+              </span>
+            </div>
+
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 bg-k-cream rounded-2xl p-4 border border-k-border">
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  disabled={draftDefaultCapacity <= 0}
+                  onClick={() => setDraftDefaultCapacity((v) => Math.max(0, v - 1))}
+                  aria-label="ลดโควต้ามาตรฐาน"
+                  className="w-10 h-10 rounded-xl bg-white border-2 border-k-border text-k-ink flex items-center justify-center hover:border-k-ink/40 disabled:opacity-35 transition-all"
+                >
+                  <Minus className="w-4 h-4" />
+                </button>
+                <div className="min-w-[120px] text-center">
+                  <span className="text-2xl font-extrabold text-k-ink tabular-nums">
+                    {draftDefaultCapacity}
+                  </span>
+                  <span className="text-xs font-extrabold text-k-slate block">คน / ชั่วโมง</span>
+                </div>
+                <button
+                  type="button"
+                  disabled={draftDefaultCapacity >= 30}
+                  onClick={() => setDraftDefaultCapacity((v) => Math.min(30, v + 1))}
+                  aria-label="เพิ่มโควต้ามาตรฐาน"
+                  className="w-10 h-10 rounded-xl bg-white border-2 border-k-border text-k-ink flex items-center justify-center hover:border-k-ink/40 disabled:opacity-35 transition-all"
+                >
+                  <Plus className="w-4 h-4" />
+                </button>
+                <div className="hidden md:block pl-3 border-l border-k-border text-xs text-k-slate">
+                  <span className="font-extrabold text-k-ink block tabular-nums">
+                    รวมวันละ {ALL_SERVICE_SLOTS.length * draftDefaultCapacity} คิว / วันทำการ
+                  </span>
+                  <span className="text-[11px]">
+                    ({ALL_SERVICE_SLOTS.length} รอบเวลา × {draftDefaultCapacity} คน)
+                  </span>
+                </div>
+              </div>
+
+              <Button
+                type="button"
+                variant="primary"
+                size="md"
+                disabled={savingDefaultQuota || !quotaTablesReady || draftDefaultCapacity === defaultSlotCapacity}
+                onClick={handleSaveDefaultQuota}
+              >
+                {savingDefaultQuota ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" /> กำลังบันทึก...
+                  </>
+                ) : (
+                  <>
+                    <Save className="w-4 h-4" /> บันทึกค่ามาตรฐาน
+                  </>
+                )}
+              </Button>
+            </div>
+          </div>
+
+          {/* Card B: Per-Date & Per-Hour Slot Quota Editor */}
+          <div className="bg-white rounded-squircle-lg p-5 sm:p-6 border-2 border-k-border shadow-card-clean space-y-5">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div>
+                <h3 className="text-sm sm:text-base font-extrabold text-k-ink flex items-center gap-2">
+                  <Calendar className="w-4 h-4 text-k-blue" /> ปรับโควต้าเฉพาะวัน หรือเฉพาะชั่วโมง
+                </h3>
+                <p className="text-[11px] text-k-muted font-medium">
+                  เช่น วันที่นักจิตวิทยา/แพทย์เข้าหลายท่านสามารถปรับเพิ่มเป็น 3–4 คน/ชม. หรือตั้งเป็น 0 เพื่อปิดรับจองชั่วโมงประชุม / วันหยุดนักขัตฤกษ์
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <input
+                  type="date"
+                  value={quotaDateIso}
+                  onChange={(e) => setQuotaDateIso(e.target.value)}
+                  className="px-3.5 py-2 rounded-xl border-2 border-k-border bg-k-surface text-xs font-extrabold text-k-ink focus:bg-white focus:border-k-blue focus:outline-none"
+                />
+                <span className="px-3 py-2 rounded-xl bg-k-blue-soft text-k-blue-deep text-xs font-extrabold whitespace-nowrap">
+                  {formatIsoToThaiDisplay(quotaDateIso)}
+                </span>
+              </div>
+            </div>
+
+            {!isServiceDayIso(quotaDateIso) && (
+              <div className="p-3 rounded-2xl bg-k-yellow-soft border border-k-yellow/60 text-xs font-bold text-k-yellow-deep flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+                <span>
+                  วันที่เลือกไม่ใช่จันทร์ / อังคาร / พุธ (วันปกติศูนย์ศุภรปิดรับจองวันพฤหัส–อาทิตย์อยู่แล้วครับ)
+                </span>
+              </div>
+            )}
+
+            {/* Quick Bulk Adjust Buttons for Entire Day */}
+            <div className="flex flex-wrap items-center gap-2 bg-k-surface p-3 rounded-2xl border border-k-border text-xs">
+              <span className="font-extrabold text-k-slate mr-1">ปรับทุกชั่วโมงในวันนี้พร้อมกัน:</span>
+              {[
+                { val: 0, label: 'ปิดทั้งวัน (0)' },
+                { val: 1, label: '1 คน/ชม.' },
+                { val: 2, label: '2 คน/ชม. (ปกติ)' },
+                { val: 3, label: '3 คน/ชม.' },
+                { val: 4, label: '4 คน/ชม.' },
+              ].map((preset) => (
+                <button
+                  key={preset.val}
+                  type="button"
+                  onClick={() => {
+                    const next: Record<string, number> = {};
+                    ALL_SERVICE_SLOTS.forEach((s) => {
+                      next[s] = preset.val;
+                    });
+                    setDraftDaySlots(next);
+                  }}
+                  className="px-3 py-1.5 rounded-full bg-white border border-k-border text-[11px] font-extrabold text-k-ink hover:border-k-blue hover:bg-k-blue-soft/40 transition-colors"
+                >
+                  {preset.label}
+                </button>
+              ))}
+            </div>
+
+            {/* 5-Slot Interactive Stepper Grid */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {ALL_SERVICE_SLOTS.map((slot) => {
+                const cap = draftDaySlots[slot] ?? defaultSlotCapacity;
+                const booked = bookedBySlotOnQuotaDate[slot] || 0;
+                const isClosed = cap === 0;
+                const isFull = !isClosed && booked >= cap;
+                const isModified = cap !== defaultSlotCapacity;
+
+                return (
+                  <div
+                    key={slot}
+                    className={`p-3.5 rounded-2xl border-2 flex items-center justify-between gap-3 transition-all ${
+                      isClosed
+                        ? 'bg-k-coral-soft/40 border-k-coral/35'
+                        : isModified
+                          ? 'bg-k-blue-soft/45 border-k-blue/40'
+                          : 'bg-k-surface/70 border-k-border'
+                    }`}
+                  >
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex items-center gap-2">
+                        <Clock className="w-3.5 h-3.5 text-k-blue shrink-0" />
+                        <span className="text-xs sm:text-sm font-extrabold text-k-ink tabular-nums">
+                          {slot} น.
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-extrabold">
+                        <span className="px-2 py-0.5 rounded-full bg-white border border-k-border text-k-slate tabular-nums">
+                          จองแล้ว {booked} คน
+                        </span>
+                        {isClosed ? (
+                          <span className="px-2 py-0.5 rounded-full bg-k-coral text-white">
+                            ปิดรับคิว
+                          </span>
+                        ) : isFull ? (
+                          <span className="px-2 py-0.5 rounded-full bg-k-coral-soft text-k-coral-deep">
+                            เต็มแล้ว ({booked}/{cap})
+                          </span>
+                        ) : (
+                          <span className="px-2 py-0.5 rounded-full bg-k-mint-soft text-k-mint-deep tabular-nums">
+                            รับได้อีก {cap - booked} ที่
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        disabled={cap <= 0}
+                        onClick={() =>
+                          setDraftDaySlots((prev) => ({
+                            ...prev,
+                            [slot]: Math.max(0, (prev[slot] ?? defaultSlotCapacity) - 1),
+                          }))
+                        }
+                        aria-label={`ลดโควต้ารอบ ${slot}`}
+                        className="w-8 h-8 rounded-xl bg-white border border-k-border text-k-ink flex items-center justify-center hover:border-k-ink/40 disabled:opacity-35"
+                      >
+                        <Minus className="w-3.5 h-3.5" />
+                      </button>
+                      <span className="w-10 text-center text-sm font-extrabold text-k-ink tabular-nums">
+                        {cap}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={cap >= 30}
+                        onClick={() =>
+                          setDraftDaySlots((prev) => ({
+                            ...prev,
+                            [slot]: Math.min(30, (prev[slot] ?? defaultSlotCapacity) + 1),
+                          }))
+                        }
+                        aria-label={`เพิ่มโควต้ารอบ ${slot}`}
+                        className="w-8 h-8 rounded-xl bg-white border border-k-border text-k-ink flex items-center justify-center hover:border-k-ink/40 disabled:opacity-35"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Optional Staff Memo + Save / Reset Controls */}
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-end justify-between gap-3 pt-3 border-t border-k-border">
+              <div className="flex-1">
+                <label className="text-xs font-extrabold text-k-ink block mb-1">
+                  บันทึกช่วยจำเฉพาะเจ้าหน้าที่ (ไม่บังคับ)
+                </label>
+                <input
+                  type="text"
+                  value={draftDayNote}
+                  onChange={(e) => setDraftDayNote(e.target.value)}
+                  placeholder="เช่น วันนี้มีนักจิตวิทยาเข้าเวรเพิ่ม 3 ท่าน หรือ ปิดวันหยุดราชการ..."
+                  className="w-full px-3.5 py-2.5 rounded-2xl border-2 border-k-border bg-k-surface text-xs font-semibold text-k-ink placeholder:text-k-muted focus:bg-white focus:border-k-blue focus:outline-none"
+                />
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="md"
+                  disabled={savingDayQuota || !quotaTablesReady}
+                  onClick={() => handleResetDayQuota(quotaDateIso)}
+                >
+                  <RotateCcw className="w-3.5 h-3.5" /> คืนค่าปกติ
+                </Button>
+                <Button
+                  type="button"
+                  variant="blue"
+                  size="md"
+                  disabled={savingDayQuota || !quotaTablesReady}
+                  onClick={handleSaveDaySlotQuotas}
+                >
+                  {savingDayQuota ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" /> กำลังบันทึก...
+                    </>
+                  ) : (
+                    <>
+                      <Save className="w-4 h-4" /> บันทึกโควต้าวันนี้
+                    </>
+                  )}
+                </Button>
+              </div>
+            </div>
+          </div>
+
+          {/* Card C: Saved Special-Date Overrides Overview */}
+          <div className="bg-white rounded-squircle-lg p-5 border-2 border-k-border shadow-card-clean space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-extrabold text-k-ink">
+                รายการวันที่ตั้งโควต้าพิเศษไว้ ({overrideSummaryByDate.length} วัน)
+              </h3>
+            </div>
+            {overrideSummaryByDate.length === 0 ? (
+              <p className="text-xs text-k-muted text-center py-4 bg-k-surface rounded-2xl">
+                ยังไม่มีวันที่ปรับโควต้าพิเศษ ทุกวันทำการใช้ค่ามาตรฐาน ({defaultSlotCapacity} คน/ชั่วโมง)
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {overrideSummaryByDate.map((item) => {
+                  const totalDayCap = getDailyCapacityForDate(item.dateIso);
+                  return (
+                    <div
+                      key={item.dateIso}
+                      className="p-3.5 rounded-2xl bg-k-surface border border-k-border flex flex-wrap items-center justify-between gap-3 text-xs"
+                    >
+                      <div className="space-y-1 min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-extrabold text-k-ink">
+                            {formatIsoToThaiDisplay(item.dateIso)} ({item.dateIso})
+                          </span>
+                          <span className="px-2 py-0.5 rounded-full bg-k-blue-soft text-k-blue-deep text-[10px] font-extrabold tabular-nums">
+                            รวมรับ {totalDayCap} คิว/วัน
+                          </span>
+                        </div>
+                        {item.note && (
+                          <p className="text-[11px] text-k-slate font-medium">{item.note}</p>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => setQuotaDateIso(item.dateIso)}
+                          className="px-3 py-1.5 rounded-full bg-white border border-k-border text-xs font-extrabold text-k-ink hover:border-k-blue"
+                        >
+                          แก้ไข
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleResetDayQuota(item.dateIso)}
+                          className="px-3 py-1.5 rounded-full bg-k-coral-soft text-k-coral-deep text-xs font-extrabold hover:bg-k-coral hover:text-white transition-colors"
+                        >
+                          ลบ / คืนค่าปกติ
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
       )}
 
       {/* ===================================================================== */}
@@ -1732,7 +2359,7 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
                     <Calendar className="w-4 h-4 text-k-blue" /> คิวนัดหมายรายวัน
                   </h2>
                   <span className="text-[11px] font-bold text-k-muted">
-                    เต็มวันละ {DAILY_SLOT_CAPACITY} รอบ
+                    มาตรฐาน {DAILY_SLOT_CAPACITY * defaultSlotCapacity} คิว/วัน ({defaultSlotCapacity}/ชม.)
                   </span>
                 </div>
 
@@ -1747,10 +2374,8 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
                   <div className="space-y-2">
                     {scheduleSummary.map(([dateLabel, info]) => {
                       const isActiveDate = searchQuery.trim() === dateLabel;
-                      const fillPercent = Math.min(
-                        100,
-                        Math.round((info.count / DAILY_SLOT_CAPACITY) * 100)
-                      );
+                      const dayCap = Math.max(1, getDailyCapacityForDate(info.iso));
+                      const fillPercent = Math.min(100, Math.round((info.count / dayCap) * 100));
                       return (
                         <button
                           type="button"
@@ -1773,14 +2398,14 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
                               )}
                             </span>
                             <span className="px-2 py-0.5 rounded-full bg-white text-k-blue-deep font-extrabold text-[11px] tabular-nums border border-k-border">
-                              {info.count} / {DAILY_SLOT_CAPACITY} คิว
+                              {info.count} / {dayCap} คิว
                             </span>
                           </div>
 
                           <div className="h-2 w-full rounded-full bg-gray-200 overflow-hidden">
                             <div
                               className={`h-full rounded-full transition-all ${
-                                info.count >= DAILY_SLOT_CAPACITY ? 'bg-k-coral' : 'bg-k-blue'
+                                info.count >= dayCap ? 'bg-k-coral' : 'bg-k-blue'
                               }`}
                               style={{ width: `${fillPercent}%` }}
                             />
@@ -2075,6 +2700,20 @@ export function AdminScreen({ onBack }: AdminScreenProps) {
                                 >
                                   {appt.user_role === 'staff' ? 'บุคลากร' : 'นักศึกษา'}
                                 </span>
+                                {appt.visit_history && (
+                                  <span
+                                    className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full inline-flex items-center gap-1 ${
+                                      appt.visit_history === 'returning'
+                                        ? 'bg-k-yellow-soft text-k-yellow-deep'
+                                        : 'bg-k-surface text-k-slate border border-k-border'
+                                    }`}
+                                  >
+                                    <History className="w-2.5 h-2.5" />
+                                    {appt.visit_history === 'returning'
+                                      ? 'เคยรับบริการแล้ว'
+                                      : 'ครั้งแรก'}
+                                  </span>
+                                )}
                               </div>
                             </div>
 

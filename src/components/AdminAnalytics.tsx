@@ -30,7 +30,17 @@ import {
   Database,
   GraduationCap,
   Briefcase,
+  MessageSquareHeart,
+  EyeOff,
+  Trash2,
 } from 'lucide-react';
+
+export interface AnalyticsFeedbackRow {
+  id: string;
+  category: string;
+  message: string;
+  created_at: string;
+}
 
 export interface AnalyticsAppointmentRow {
   id: string;
@@ -45,6 +55,7 @@ export interface AnalyticsAppointmentRow {
   affiliation?: string | null;
   year_level?: string | null;
   preferred_language?: string | null;
+  visit_history?: 'first_time' | 'returning' | '' | null;
   note: string;
   is_high_risk: boolean;
   line_user_id?: string | null;
@@ -70,6 +81,8 @@ interface AdminAnalyticsProps {
   appointments: AnalyticsAppointmentRow[];
   evaluationsMap: Record<string, AnalyticsEvaluationRow>;
   affiliationOptions: AffiliationOptionRecord[];
+  anonymousFeedbacks?: AnalyticsFeedbackRow[];
+  onDeleteFeedback?: (id: string) => void;
 }
 
 type AnalyticsMode = 'overview' | 'deep_dive';
@@ -306,11 +319,21 @@ export function AdminAnalytics({
   appointments,
   evaluationsMap,
   affiliationOptions,
+  anonymousFeedbacks = [],
+  onDeleteFeedback,
 }: AdminAnalyticsProps) {
   const [mode, setMode] = useState<AnalyticsMode>('overview');
   const [dateRange, setDateRange] = useState<DateRangeFilter>('all');
   const [roleFilter, setRoleFilter] = useState<RoleFilter>('all');
   const [useDemoData, setUseDemoData] = useState(false);
+
+  const FEEDBACK_CATEGORY_LABELS: Record<string, string> = {
+    general: 'ภาพรวมบริการ',
+    counselor: 'การรับฟัง / นักจิตวิทยา',
+    facility: 'สถานที่ / บรรยากาศ',
+    booking: 'ระบบจองคิว & LINE OA',
+    praise: 'คำชื่นชม / กำลังใจ',
+  };
 
   const demoBundle = useMemo(() => buildSyntheticDemoDataset(), []);
   const activeAppointments = useDemoData ? demoBundle.appointments : appointments;
@@ -366,6 +389,8 @@ export function AdminAnalytics({
     let staffCount = 0;
     let thLangCount = 0;
     let enLangCount = 0;
+    let firstTimeCount = 0;
+    let returningCount = 0;
 
     // Affiliation ranking & cohort vulnerability matrix
     const affMap: Record<
@@ -447,6 +472,16 @@ export function AdminAnalytics({
 
       if (row.preferred_language === 'en') enLangCount += 1;
       else thLangCount += 1;
+
+      if (
+        row.visit_history === 'returning' ||
+        (row.note || '').includes('ประวัติ: เคยเข้ารับบริการแล้ว') ||
+        (row.note || '').includes('[นัดต่อเนื่อง')
+      ) {
+        returningCount += 1;
+      } else {
+        firstTimeCount += 1;
+      }
 
       const evalRow = activeEvaluationsMap[row.id];
       const score = evalRow ? Number(evalRow.score) : null;
@@ -779,6 +814,8 @@ export function AdminAnalytics({
       staffCount,
       thLangCount,
       enLangCount,
+      firstTimeCount,
+      returningCount,
       cohorts,
       yearRows: Object.values(yearMap),
       dayCounts,
@@ -1189,16 +1226,29 @@ export function AdminAnalytics({
                 </div>
               </div>
 
-              {/* Language Split Strip */}
-              <div className="pt-3 border-t border-k-border flex items-center justify-between text-xs">
-                <span className="font-bold text-k-slate">ภาษาที่ใช้สื่อสาร:</span>
-                <div className="flex items-center gap-2">
-                  <span className="px-2.5 py-0.5 rounded-full bg-k-surface font-extrabold text-k-ink tabular-nums">
-                    ไทย {analytics.thLangCount} ({safePct(analytics.thLangCount, analytics.total)}%)
-                  </span>
-                  <span className="px-2.5 py-0.5 rounded-full bg-k-blue-soft font-extrabold text-k-blue-deep tabular-nums">
-                    EN {analytics.enLangCount} ({safePct(analytics.enLangCount, analytics.total)}%)
-                  </span>
+              {/* Language & First-Time vs Returning Split Strip */}
+              <div className="pt-3 border-t border-k-border space-y-2 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-bold text-k-slate">กลุ่มเคสใหม่ / เคสเดิม:</span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="px-2.5 py-0.5 rounded-full bg-k-yellow-soft font-extrabold text-k-yellow-deep tabular-nums">
+                      ครั้งแรก {analytics.firstTimeCount} ({safePct(analytics.firstTimeCount, analytics.total)}%)
+                    </span>
+                    <span className="px-2.5 py-0.5 rounded-full bg-k-mint-soft font-extrabold text-k-mint-deep tabular-nums">
+                      เคสเดิม {analytics.returningCount} ({safePct(analytics.returningCount, analytics.total)}%)
+                    </span>
+                  </div>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-bold text-k-slate">ภาษาที่ใช้สื่อสาร:</span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="px-2.5 py-0.5 rounded-full bg-k-surface font-extrabold text-k-ink tabular-nums">
+                      ไทย {analytics.thLangCount} ({safePct(analytics.thLangCount, analytics.total)}%)
+                    </span>
+                    <span className="px-2.5 py-0.5 rounded-full bg-k-blue-soft font-extrabold text-k-blue-deep tabular-nums">
+                      EN {analytics.enLangCount} ({safePct(analytics.enLangCount, analytics.total)}%)
+                    </span>
+                  </div>
                 </div>
               </div>
             </div>
@@ -2080,6 +2130,74 @@ export function AdminAnalytics({
           </div>
         </div>
       )}
+
+      {/* ===================================================================== */}
+      {/* ANONYMOUS FEEDBACK INBOX (From Private Post-Review LINE Card Only)    */}
+      {/* ===================================================================== */}
+      <div className="bg-white rounded-squircle-lg p-5 border-2 border-k-border shadow-card-clean space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <span className="w-9 h-9 rounded-xl bg-k-mint-soft text-k-mint-deep flex items-center justify-center shrink-0">
+              <MessageSquareHeart className="w-5 h-5" />
+            </span>
+            <div>
+              <h3 className="text-sm font-extrabold text-k-ink">
+                กล่องข้อเสนอแนะไม่ระบุตัวตน (จากการ์ดหลังรีวิวใน LINE)
+              </h3>
+              <p className="text-[11px] text-k-muted font-medium">
+                ไม่มีการบันทึกชื่อ เบอร์โทร LINE ID หรือรหัสนัดหมายของผู้ส่ง เก็บเฉพาะข้อความเพื่อนำไปพัฒนาบริการ
+              </p>
+            </div>
+          </div>
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-k-mint-soft text-k-mint-deep text-xs font-extrabold tabular-nums">
+            <EyeOff className="w-3.5 h-3.5" /> {anonymousFeedbacks.length} ข้อความ
+          </span>
+        </div>
+
+        {anonymousFeedbacks.length === 0 ? (
+          <div className="p-6 rounded-2xl bg-k-surface text-center text-xs text-k-muted font-semibold">
+            ยังไม่มีข้อเสนอแนะส่งเข้ามาในระบบ (จะปรากฏที่นี่อัตโนมัติเมื่อผู้รับบริการกดปุ่ม &quot;เขียนข้อเสนอแนะ&quot; บนการ์ดหลังให้คะแนนในแชท LINE)
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-[360px] overflow-y-auto pr-1">
+            {anonymousFeedbacks.map((fb) => (
+              <div
+                key={fb.id}
+                className="rounded-2xl bg-k-cream/75 border border-k-border p-4 space-y-2 flex flex-col justify-between"
+              >
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="px-2.5 py-0.5 rounded-full bg-white border border-k-border text-[10px] font-extrabold text-k-blue-deep">
+                      {FEEDBACK_CATEGORY_LABELS[fb.category] || fb.category}
+                    </span>
+                    <span className="text-[10px] font-semibold text-k-muted tabular-nums">
+                      {new Date(fb.created_at).toLocaleString('th-TH', {
+                        dateStyle: 'short',
+                        timeStyle: 'short',
+                      })}
+                    </span>
+                  </div>
+                  <p className="text-xs text-k-ink font-medium leading-relaxed whitespace-pre-line">
+                    {fb.message}
+                  </p>
+                </div>
+
+                {onDeleteFeedback && (
+                  <div className="flex justify-end pt-1">
+                    <button
+                      type="button"
+                      onClick={() => onDeleteFeedback(fb.id)}
+                      className="text-[10px] font-bold text-k-muted hover:text-k-coral-deep inline-flex items-center gap-1 transition-colors"
+                    >
+                      <Trash2 className="w-3 h-3" /> ลบข้อความ
+                    </button>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

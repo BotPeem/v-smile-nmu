@@ -19,6 +19,7 @@ import {
   buildConfirmedReplyFlex,
   buildRatedReplyFlex,
 } from '../_lib/lineFlex.js';
+import { createFeedbackCardToken } from '../_lib/feedbackToken.js';
 
 interface LineWebhookEvent {
   type: string;
@@ -335,6 +336,8 @@ export async function POST(request: Request): Promise<Response> {
           continue;
         }
 
+        const feedbackToken = createFeedbackCardToken();
+
         if (appt.is_evaluated) {
           const { data: prevEval } = await supabase
             .from('evaluations')
@@ -344,7 +347,14 @@ export async function POST(request: Request): Promise<Response> {
           const savedScore = Number(prevEval?.score || score);
 
           await replyLineMessages(replyToken, [
-            buildRatedReplyFlex(savedScore, bookingSummary, assetBaseUrl, liffBaseUrl, true),
+            buildRatedReplyFlex(
+              savedScore,
+              bookingSummary,
+              assetBaseUrl,
+              liffBaseUrl,
+              true,
+              feedbackToken
+            ),
           ]);
           metric('line.webhook.postback', 1, { action: 'rate', outcome: 'idempotent' });
           continue;
@@ -362,7 +372,14 @@ export async function POST(request: Request): Promise<Response> {
           // 23505 = unique_violation (user double-tapped quickly)
           if (evalErr.code === '23505') {
             await replyLineMessages(replyToken, [
-              buildRatedReplyFlex(score, bookingSummary, assetBaseUrl, liffBaseUrl, true),
+              buildRatedReplyFlex(
+                score,
+                bookingSummary,
+                assetBaseUrl,
+                liffBaseUrl,
+                true,
+                feedbackToken
+              ),
             ]);
             metric('line.webhook.postback', 1, { action: 'rate', outcome: 'idempotent' });
             continue;
@@ -383,7 +400,14 @@ export async function POST(request: Request): Promise<Response> {
           `[line/webhook] Recorded LINE rating ${score}/5 for ${bookingSummary.refCode} (${bookingId})`
         );
         await replyLineMessages(replyToken, [
-          buildRatedReplyFlex(score, bookingSummary, assetBaseUrl, liffBaseUrl, false),
+          buildRatedReplyFlex(
+            score,
+            bookingSummary,
+            assetBaseUrl,
+            liffBaseUrl,
+            false,
+            feedbackToken
+          ),
         ]);
         metric('line.webhook.postback', 1, {
           action: 'rate',

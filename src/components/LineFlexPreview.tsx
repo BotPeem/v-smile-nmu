@@ -13,6 +13,7 @@ import {
 
 interface LineFlexPreviewProps {
   compact?: boolean;
+  onOpenFeedbackPreview?: () => void;
 }
 
 type PreviewCardTab = 'confirm' | 'remind' | 'complete';
@@ -39,7 +40,10 @@ const RATING_LEVEL_LABELS: Record<number, { label: string; cls: string }> = {
   5: { label: 'ยอดเยี่ยม / อบอุ่นใจมากที่สุด', cls: 'text-[#118C62]' },
 };
 
-export function LineFlexPreview({ compact = false }: LineFlexPreviewProps) {
+export function LineFlexPreview({
+  compact = false,
+  onOpenFeedbackPreview,
+}: LineFlexPreviewProps) {
   const [activeCard, setActiveCard] = useState<PreviewCardTab>('confirm');
   const [includeNextAppt, setIncludeNextAppt] = useState(true);
   const [simulatedReply, setSimulatedReply] = useState<SimulatedIllustratedReply | null>(null);
@@ -108,6 +112,7 @@ export function LineFlexPreview({ compact = false }: LineFlexPreviewProps) {
           : `ขอบคุณสำหรับคะแนน ${score}/5 นะครับคุณภีม น้องฟุกุและทีมศูนย์ศุภรรับทราบทุกความรู้สึกและจะนำไปดูแลพัฒนาบริการให้ดียิ่งขึ้นเสมอนะครับ`,
       score,
       scoreLabel: meta.label,
+      primaryBtn: 'เขียนข้อเสนอแนะ (ไม่ระบุตัวตน)',
       secondaryBtn: 'แวะมุมพักใจ / เปิด NMU-Smile',
     });
   };
@@ -544,11 +549,20 @@ export function LineFlexPreview({ compact = false }: LineFlexPreviewProps) {
 
                     {(simulatedReply.primaryBtn || simulatedReply.secondaryBtn) && (
                       <div className="space-y-1.5 pt-0.5">
-                        {simulatedReply.primaryBtn && (
-                          <div className="w-full py-2 rounded-xl bg-[#1EC98F] text-white text-xs font-extrabold text-center">
-                            {simulatedReply.primaryBtn}
-                          </div>
-                        )}
+                        {simulatedReply.primaryBtn &&
+                          (simulatedReply.score && onOpenFeedbackPreview ? (
+                            <button
+                              type="button"
+                              onClick={onOpenFeedbackPreview}
+                              className="w-full py-2 rounded-xl bg-[#1EC98F] hover:bg-[#17A777] text-white text-xs font-extrabold text-center transition-colors active:scale-[0.99]"
+                            >
+                              {simulatedReply.primaryBtn}
+                            </button>
+                          ) : (
+                            <div className="w-full py-2 rounded-xl bg-[#1EC98F] text-white text-xs font-extrabold text-center">
+                              {simulatedReply.primaryBtn}
+                            </div>
+                          ))}
                         {simulatedReply.secondaryBtn && (
                           <div className="w-full py-2 rounded-xl bg-[#FAF3E3] text-[#1E1E22] text-xs font-extrabold text-center">
                             {simulatedReply.secondaryBtn}
@@ -556,10 +570,6 @@ export function LineFlexPreview({ compact = false }: LineFlexPreviewProps) {
                         )}
                       </div>
                     )}
-
-                    <p className="text-[9px] font-bold text-k-mint-deep">
-                      ตอบกลับทันทีผ่าน LINE Reply API (ไม่เสียโควตา Push) + ซิงค์สถานะเข้าหน้า Admin อัตโนมัติ
-                    </p>
                   </div>
                 </div>
               </div>

@@ -12,6 +12,7 @@ import { SummaryCardScreen } from './screens/SummaryCardScreen';
 import { BookingScreen } from './screens/BookingScreen';
 import { FAQScreen } from './screens/FAQScreen';
 import { AdminScreen } from './screens/AdminScreen';
+import { FeedbackScreen } from './screens/FeedbackScreen';
 import { DimensionKey } from './data/assessments';
 import { AssessmentResult } from './types/assessment';
 import { initLineLiff } from './lib/liff';
@@ -24,6 +25,7 @@ const VALID_TABS: TabType[] = [
   'booking',
   'faq',
   'admin',
+  'feedback',
 ];
 
 function extractTabFromPathOrQuery(pathname: string, search: string, hash: string): TabType | null {
@@ -47,6 +49,7 @@ function extractTabFromPathOrQuery(pathname: string, search: string, hash: strin
     '/breathing': 'relief',
     '/faq': 'faq',
     '/admin': 'admin',
+    '/feedback': 'feedback',
   };
   if (pathMap[cleanPath]) {
     return pathMap[cleanPath];
@@ -93,6 +96,28 @@ function resolveTabFromWindow(): TabType {
   return 'home';
 }
 
+function resolveFeedbackTokenFromWindow(): string | null {
+  if (typeof window === 'undefined') return null;
+  const params = new URLSearchParams(window.location.search);
+  const directToken = params.get('token');
+  if (directToken) return directToken;
+
+  const liffState = params.get('liff.state');
+  if (liffState) {
+    try {
+      const decoded = decodeURIComponent(liffState);
+      const fakeUrl = new URL(
+        decoded.startsWith('/') || decoded.startsWith('?') ? decoded : `/${decoded}`,
+        'https://liff.local'
+      );
+      return fakeUrl.searchParams.get('token');
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
 function scrollPageToTop() {
   if (typeof window === 'undefined') return;
   const prefersReduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -103,6 +128,8 @@ export default function App() {
   const [currentTab, setCurrentTab] = useState<TabType>(resolveTabFromWindow);
   const [selectedDimension, setSelectedDimension] = useState<DimensionKey | undefined>(undefined);
   const [lastResult, setLastResult] = useState<AssessmentResult | null>(null);
+  const [feedbackToken, setFeedbackToken] = useState<string | null>(resolveFeedbackTokenFromWindow);
+  const [feedbackPreviewMode, setFeedbackPreviewMode] = useState(false);
 
   // Pre-initialize LINE LIFF at app startup and re-sync tab after LIFF unwraps `liff.state`
   useEffect(() => {
@@ -110,6 +137,8 @@ export default function App() {
     initLineLiff().then(() => {
       if (!active) return;
       const resolvedAfterLiff = resolveTabFromWindow();
+      const tokenAfterLiff = resolveFeedbackTokenFromWindow();
+      if (tokenAfterLiff) setFeedbackToken(tokenAfterLiff);
       if (resolvedAfterLiff !== 'home') {
         setCurrentTab((prev) => (prev === 'home' ? resolvedAfterLiff : prev));
       }
@@ -117,6 +146,7 @@ export default function App() {
 
     const handlePopState = () => {
       setCurrentTab(resolveTabFromWindow());
+      setFeedbackToken(resolveFeedbackTokenFromWindow());
     };
     window.addEventListener('popstate', handlePopState);
     return () => {
@@ -162,6 +192,9 @@ export default function App() {
   }, []);
 
   const handleSelectTab = useCallback((tab: TabType) => {
+    if (tab !== 'feedback') {
+      setFeedbackPreviewMode(false);
+    }
     if (tab === 'assessment') {
       setSelectedDimension(undefined);
     }
@@ -180,6 +213,7 @@ export default function App() {
       : currentTab;
 
   const isFullBleedPage = currentTab === 'home';
+  const isPrivateFeedbackPage = currentTab === 'feedback';
 
   return (
     <div className="relative min-h-screen bg-k-cream text-k-ink flex flex-col selection:bg-k-mint-soft selection:text-k-ink">
@@ -191,14 +225,14 @@ export default function App() {
         ข้ามไปยังเนื้อหาหลัก
       </a>
 
-      {/* Airy Floating Header (Kodomamo-inspired) */}
-      <Header currentTab={currentTab} onSelectTab={handleSelectTab} />
+      {/* Airy Floating Header (Hidden on private card-only Feedback page) */}
+      {!isPrivateFeedbackPage && <Header currentTab={currentTab} onSelectTab={handleSelectTab} />}
 
       {/* Main Content */}
       <main
         id="main-content"
         className={`relative flex-1 w-full bg-k-cream ${
-          isFullBleedPage ? '' : 'pt-20 sm:pt-24'
+          isFullBleedPage ? '' : isPrivateFeedbackPage ? 'pt-6 sm:pt-10' : 'pt-20 sm:pt-24'
         }`}
       >
         {!isFullBleedPage && <CreamOrganicBackdrop variant="subpage" />}
@@ -286,12 +320,34 @@ export default function App() {
           )}
 
           {currentTab === 'admin' && (
-            <AdminScreen onBack={() => handleSelectTab('home')} />
+            <AdminScreen
+              onBack={() => handleSelectTab('home')}
+              onOpenFeedbackPreview={() => {
+                setFeedbackPreviewMode(true);
+                setCurrentTab('feedback');
+                scrollPageToTop();
+              }}
+            />
+          )}
+
+          {currentTab === 'feedback' && (
+            <FeedbackScreen
+              token={feedbackToken}
+              isPreviewAccess={feedbackPreviewMode}
+              onBackToHome={() => {
+                setFeedbackPreviewMode(false);
+                if (typeof window !== 'undefined' && window.location.search.includes('feedback')) {
+                  window.history.replaceState(null, '', window.location.pathname);
+                }
+                handleSelectTab('home');
+              }}
+            />
           )}
         </div>
       </main>
 
-      {/* Seamless Warm Cream Footer (Includes polite Staff Portal entry & 1323 hotline) */}
+      {/* Seamless Warm Cream Footer (Hidden on private card-only Feedback page) */}
+      {!isPrivateFeedbackPage && (
       <footer className="relative z-10 w-full bg-k-cream border-t border-k-border/70 mt-auto pb-24 lg:pb-0">
         <div className="max-w-6xl mx-auto px-5 sm:px-6 lg:px-8 py-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
           <div className="space-y-2">
@@ -349,9 +405,10 @@ export default function App() {
           </div>
         </div>
       </footer>
+      )}
 
-      {/* Mobile & iPad Bottom Navigation */}
-      <BottomNav currentTab={currentTab} onSelectTab={handleSelectTab} />
+      {/* Mobile & iPad Bottom Navigation (Hidden on private card-only Feedback page) */}
+      {!isPrivateFeedbackPage && <BottomNav currentTab={currentTab} onSelectTab={handleSelectTab} />}
     </div>
   );
 }

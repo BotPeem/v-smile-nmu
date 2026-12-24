@@ -6,6 +6,7 @@ import {
   resolvePublicBaseUrl,
 } from '../_lib/lineClient.js';
 import { buildBookingConfirmFlex } from '../_lib/lineFlex.js';
+import { getFullSlotsForDate } from '../_lib/slotQuota.js';
 
 interface CreateBookingBody {
   channel?: 'onsite' | 'online';
@@ -18,6 +19,7 @@ interface CreateBookingBody {
   affiliation?: string;
   yearLevel?: string;
   preferredLanguage?: 'th' | 'en';
+  visitHistory?: 'first_time' | 'returning' | '';
   note?: string;
   isHighRisk?: boolean;
   lineUserId?: string | null;
@@ -47,6 +49,10 @@ export async function POST(request: Request): Promise<Response> {
       body.userRole === 'staff' || affiliation === 'บุคลากร' ? 'staff' : 'student';
     const yearLevel = body.yearLevel?.trim() || '';
     const preferredLanguage = body.preferredLanguage === 'en' ? 'en' : 'th';
+    const visitHistory =
+      body.visitHistory === 'first_time' || body.visitHistory === 'returning'
+        ? body.visitHistory
+        : '';
     const note = body.note?.trim() || '';
     const channel = body.channel === 'online' ? 'online' : 'onsite';
     const isHighRisk = Boolean(body.isHighRisk);
@@ -74,33 +80,28 @@ export async function POST(request: Request): Promise<Response> {
 
     const supabase = getSupabaseAdmin();
 
-    // Check if slot is already taken
-    const { data: existingSlots, error: slotError } = await supabase.rpc(
-      'get_booked_slots',
-      {
-        target_date: appointmentDate,
-        target_channel: channel,
-      }
+    // Enforce dynamic hidden slot quota (default 2/hr + per-date/per-slot Admin overrides)
+    const fullSlots = await getFullSlotsForDate(
+      supabase,
+      appointmentDate,
+      appointmentDateIso,
+      channel
     );
-
-    if (!slotError && Array.isArray(existingSlots)) {
-      const taken = existingSlots.map((r: { time_slot: string }) => r.time_slot);
-      if (taken.includes(timeSlot)) {
-        metric('booking.created', 1, { outcome: 'slot_taken' });
-        return Response.json(
-          {
-            ok: false,
-            code: 'SLOT_TAKEN',
-            error: 'ช่วงเวลานี้เพิ่งมีผู้จองไปแล้ว กรุณาเลือกช่วงเวลาอื่นครับ',
-          },
-          { status: 409 }
-        );
-      }
+    if (fullSlots.includes(timeSlot)) {
+      metric('booking.created', 1, { outcome: 'slot_taken' });
+      return Response.json(
+        {
+          ok: false,
+          code: 'SLOT_TAKEN',
+          error: 'ช่วงเวลานี้คิวเต็มแล้ว กรุณาเลือกช่วงเวลาอื่นครับ',
+        },
+        { status: 409 }
+      );
     }
 
     const refCode = `BK-${Math.floor(1000 + Math.random() * 9000)}`;
 
-    // Try full insert with extended LINE OA + user_role columns first; gracefully fall back if DB hasn't been migrated yet
+    // Try full insert with extended LINE OA + user_role + visit_history columns; gracefully fall back if DB hasn't been migrated yet
     const fullRow = {
       ref_code: refCode,
       channel,
@@ -113,6 +114,7 @@ export async function POST(request: Request): Promise<Response> {
       affiliation,
       year_level: yearLevel,
       preferred_language: preferredLanguage,
+      visit_history: visitHistory,
       note,
       is_high_risk: isHighRisk,
       line_user_id: lineUserId,
@@ -129,9 +131,9 @@ export async function POST(request: Request): Promise<Response> {
       .single();
 
     if (fullErr) {
-      // Fallback 1: without user_role (in case DB has LINE columns but not user_role yet)
+      // Fallback 1: without visit_history / user_role (pre-migration safety)
       if (fullErr.message.toLowerCase().includes('column')) {
-        const { user_role: _omitRole, ...midRow } = fullRow;
+        const { user_role: _omitRole, visit_history: _omitVh, ...midRow } = fullRow;
         const { data: midData, error: midErr } = await supabase
           .from('appointments')
           .insert([midRow])

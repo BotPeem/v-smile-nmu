@@ -900,7 +900,8 @@ export function buildRatedReplyFlex(
   booking: FlexBookingSummary,
   assetBaseUrl: string,
   liffBaseUrl: string,
-  alreadyRated = false
+  alreadyRated = false,
+  feedbackToken?: string
 ): LineMessagePayload {
   const safeScore = Math.max(1, Math.min(5, Math.round(score)));
   const ratingMeta = RATING_LEVEL_LABELS[safeScore] || RATING_LEVEL_LABELS[5];
@@ -908,6 +909,36 @@ export function buildRatedReplyFlex(
     safeScore >= 4
       ? `ขอบคุณสำหรับคะแนน ${safeScore}/5 นะครับคุณ${booking.nickname}! น้องฟุกุและพี่ ๆ ศูนย์ศุภรดีใจมากเลยที่วันนี้ช่วยให้คุณสบายใจขึ้นได้บ้าง ขอให้มีวันที่อ่อนโยนนะครับ`
       : `ขอบคุณสำหรับคะแนน ${safeScore}/5 นะครับคุณ${booking.nickname} น้องฟุกุและทีมศูนย์ศุภรรับทราบทุกความรู้สึกและจะนำไปดูแลพัฒนาบริการให้ดียิ่งขึ้นเสมอนะครับ`;
+
+  const feedbackUri = feedbackToken
+    ? `${liffBaseUrl}?tab=feedback&token=${encodeURIComponent(feedbackToken)}`
+    : null;
+
+  const footerButtons: Record<string, unknown>[] = [];
+  if (feedbackUri) {
+    footerButtons.push({
+      type: 'button',
+      style: 'primary',
+      color: '#1EC98F',
+      height: 'sm',
+      action: {
+        type: 'uri',
+        label: 'เขียนข้อเสนอแนะ (ไม่ระบุตัวตน)',
+        uri: feedbackUri,
+      },
+    });
+  }
+  footerButtons.push({
+    type: 'button',
+    style: 'secondary',
+    color: '#FAF3E3',
+    height: 'sm',
+    action: {
+      type: 'uri',
+      label: 'แวะมุมพักใจ / เปิด NMU-Smile',
+      uri: `${liffBaseUrl}?tab=relief`,
+    },
+  });
 
   return {
     type: 'flex',
@@ -1035,6 +1066,14 @@ export function buildRatedReplyFlex(
           },
           {
             type: 'text',
+            text: 'หากมีข้อเสนอแนะเพิ่มเติม สามารถกดปุ่มด้านล่างได้เลยครับ ไม่มีการเก็บข้อมูลส่วนตัวใด ๆ ของผู้เสนอแนะ',
+            size: 'xxs',
+            color: '#118C62',
+            weight: 'bold',
+            wrap: true,
+          },
+          {
+            type: 'text',
             text: `ศูนย์ศุภรเปิดให้บริการ${CLINIC_SERVICE_HOURS} • โทร. ${CLINIC_HOTLINE_DISPLAY}`,
             size: 'xxs',
             color: '#828996',
@@ -1051,19 +1090,7 @@ export function buildRatedReplyFlex(
         paddingBottom: '18px',
         paddingTop: '4px',
         spacing: 'sm',
-        contents: [
-          {
-            type: 'button',
-            style: 'secondary',
-            color: '#FAF3E3',
-            height: 'sm',
-            action: {
-              type: 'uri',
-              label: 'แวะมุมพักใจ / เปิด NMU-Smile',
-              uri: `${liffBaseUrl}?tab=relief`,
-            },
-          },
-        ],
+        contents: footerButtons,
       },
     },
   };
