@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { Mascot } from '../components/Mascot';
 import { Button } from '../components/Button';
@@ -813,6 +814,16 @@ export function AdminScreen({ onBack, onOpenFeedbackPreview }: AdminScreenProps)
   };
 
   const isNextApptValidDay = !hasNextAppt || isServiceDayIso(nextApptIso);
+
+  // Lock background page scroll while Post-Visit Completion modal is open
+  useEffect(() => {
+    if (!completingAppt) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [completingAppt]);
 
   // Flow 3: Save clinical note + optional follow-up booking + trigger LINE Card #3
   const handleCompleteVisitSubmit = async (e: React.FormEvent) => {
@@ -2920,194 +2931,201 @@ export function AdminScreen({ onBack, onOpenFeedbackPreview }: AdminScreenProps)
         </>
       )}
 
-      {/* Flow 3: Post-Visit Completion & Follow-Up Booking Modal */}
-      {completingAppt && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="complete-visit-title"
-          className="fixed inset-0 z-[60] bg-k-ink/65 backdrop-blur-sm flex items-center justify-center p-4"
-          onClick={() => !submittingVisit && setCompletingAppt(null)}
-        >
-          <form
-            onSubmit={handleCompleteVisitSubmit}
-            onClick={(e) => e.stopPropagation()}
-            className="bg-white rounded-squircle-lg max-w-lg w-full max-h-[92vh] overflow-y-auto p-6 shadow-2xl border-2 border-k-border space-y-5"
+      {/* Flow 3: Post-Visit Completion & Follow-Up Booking Modal (Rendered via Portal so backdrop blur covers 100% viewport) */}
+      {completingAppt &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="complete-visit-title"
+            className="fixed inset-0 z-[80] m-0 bg-k-ink/60 backdrop-blur-md flex items-center justify-center p-4 sm:p-6"
+            onClick={() => !submittingVisit && setCompletingAppt(null)}
           >
-            <div className="flex items-start justify-between gap-3 pb-3 border-b border-k-border">
-              <div className="flex items-center gap-2.5">
-                <div className="w-10 h-10 rounded-xl bg-k-mint-soft text-k-mint-deep flex items-center justify-center shrink-0">
-                  <FileText className="w-5 h-5" />
+            <form
+              onSubmit={handleCompleteVisitSubmit}
+              onClick={(e) => e.stopPropagation()}
+              className="bg-white rounded-squircle-lg max-w-lg w-full max-h-[88vh] shadow-2xl border-2 border-k-border overflow-hidden flex flex-col"
+            >
+              {/* Fixed Clean Header */}
+              <div className="px-6 py-4 flex items-start justify-between gap-3 border-b border-k-border bg-white shrink-0">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-k-mint-soft text-k-mint-deep flex items-center justify-center shrink-0">
+                    <FileText className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 id="complete-visit-title" className="text-base font-extrabold text-k-ink leading-snug">
+                      บันทึกการตรวจและจบการรับบริการ
+                    </h3>
+                    <p className="text-xs text-k-slate font-semibold">
+                      {completingAppt.ref_code} • คุณ{completingAppt.nickname} ({completingAppt.appointment_date})
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <h3 id="complete-visit-title" className="text-base font-extrabold text-k-ink">
-                    บันทึกการตรวจและจบการรับบริการ
-                  </h3>
-                  <p className="text-xs text-k-slate font-semibold">
-                    {completingAppt.ref_code} • คุณ{completingAppt.nickname} ({completingAppt.appointment_date})
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                disabled={submittingVisit}
-                onClick={() => setCompletingAppt(null)}
-                aria-label="ปิดหน้าต่าง"
-                className="w-8 h-8 rounded-full bg-k-surface text-k-ink flex items-center justify-center hover:bg-k-border/60"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            {/* Section 1: Confidential Clinical/Visit Note */}
-            <div className="space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <label
-                  htmlFor="visit-note-textarea"
-                  className="text-xs font-extrabold text-k-ink flex items-center gap-1.5"
+                <button
+                  type="button"
+                  disabled={submittingVisit}
+                  onClick={() => setCompletingAppt(null)}
+                  aria-label="ปิดหน้าต่าง"
+                  className="w-8 h-8 rounded-full bg-k-surface text-k-ink flex items-center justify-center hover:bg-k-border/60 transition-colors shrink-0"
                 >
-                  <ShieldCheck className="w-4 h-4 text-k-blue" /> บันทึกรายละเอียดการตรวจ (ความลับเฉพาะเจ้าหน้าที่)
-                </label>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-k-blue-soft text-k-blue-deep">
-                  ไม่ส่งเข้า LINE
-                </span>
+                  <X className="w-4 h-4" />
+                </button>
               </div>
-              <textarea
-                id="visit-note-textarea"
-                rows={4}
-                value={visitNoteInput}
-                onChange={(e) => setVisitNoteInput(e.target.value)}
-                placeholder="บันทึกรายละเอียดการให้คำปรึกษา แผนการดูแล หรือข้อสังเกตทางคลินิก (เก็บเป็นความลับในตาราง visit_notes เฉพาะเจ้าหน้าที่ที่ล็อกอินเท่านั้น)..."
-                className="w-full p-3.5 rounded-2xl border-2 border-k-border bg-k-surface text-xs font-medium text-k-ink placeholder:text-k-muted focus:bg-white focus:border-k-blue focus:outline-none resize-none"
-              />
-            </div>
 
-            {/* Section 2: Optional Next Follow-Up Appointment (Mon-Wed ONLY) */}
-            <div className="rounded-2xl bg-k-cream/85 border-2 border-k-border p-4 space-y-3.5">
-              <label className="flex items-center justify-between gap-3 cursor-pointer select-none">
-                <div className="flex items-center gap-2">
-                  <CalendarPlus className="w-4 h-4 text-k-blue" />
-                  <div>
-                    <span className="text-xs font-extrabold text-k-ink block">
-                      สร้างนัดหมายครั้งถัดไป (Follow-up)
-                    </span>
-                    <span className="text-[11px] text-k-slate font-medium">
-                      หากเปิดไว้ ระบบจะสร้างคิวใหม่ให้อัตโนมัติและแจ้งวันนัดต่อในการ์ด LINE ด้วย
-                    </span>
-                  </div>
-                </div>
-                <input
-                  type="checkbox"
-                  checked={hasNextAppt}
-                  onChange={(e) => setHasNextAppt(e.target.checked)}
-                  className="w-5 h-5 accent-[#1EC98F] rounded shrink-0"
-                />
-              </label>
-
-              {hasNextAppt && (
-                <div className="space-y-3 pt-3 border-t border-k-border animate-fadeIn">
-                  <div>
+              {/* Scrollable Inner Body with Sleek Inset Scrollbar */}
+              <div className="flex-1 overflow-y-auto modal-scrollbar px-6 py-5 space-y-4">
+                {/* Section 1: Confidential Clinical/Visit Note */}
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
                     <label
-                      htmlFor="next-appt-date"
-                      className="text-xs font-extrabold text-k-ink block mb-1.5"
+                      htmlFor="visit-note-textarea"
+                      className="text-xs font-extrabold text-k-ink flex items-center gap-1.5"
                     >
-                      เลือกวันที่นัดครั้งถัดไป ({formatIsoToThaiDisplay(nextApptIso)}) — {CLINIC_SERVICE_DAYS_LABEL}
+                      <ShieldCheck className="w-4 h-4 text-k-blue" /> บันทึกรายละเอียดการตรวจ (ความลับเฉพาะเจ้าหน้าที่)
                     </label>
-                    <input
-                      id="next-appt-date"
-                      type="date"
-                      value={nextApptIso}
-                      min={new Date().toISOString().slice(0, 10)}
-                      onChange={(e) => setNextApptIso(e.target.value)}
-                      required
-                      className={`w-full px-3.5 py-2.5 rounded-xl border-2 bg-white text-xs font-bold text-k-ink focus:outline-none ${
-                        isNextApptValidDay
-                          ? 'border-k-border focus:border-k-blue'
-                          : 'border-k-coral focus:border-k-coral'
-                      }`}
-                    />
-                    {!isNextApptValidDay && (
-                      <p className="text-[11px] text-k-coral-deep font-bold mt-1 flex items-center gap-1">
-                        <AlertTriangle className="w-3.5 h-3.5 shrink-0" /> ศูนย์ศุภรเปิดเฉพาะวันจันทร์ / อังคาร / พุธ เท่านั้นครับ
-                      </p>
-                    )}
-                  </div>
-
-                  <div>
-                    <span className="text-xs font-extrabold text-k-ink block mb-1.5">
-                      เลือกช่วงเวลานัดต่อ ({CLINIC_SERVICE_HOURS_LABEL})
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-k-blue-soft text-k-blue-deep shrink-0">
+                      ไม่ส่งเข้า LINE
                     </span>
-                    <div className="grid grid-cols-2 gap-2">
-                      {ALL_SERVICE_SLOTS.map((slot) => {
-                        const selected = nextApptSlot === slot;
-                        return (
-                          <button
-                            key={slot}
-                            type="button"
-                            onClick={() => setNextApptSlot(slot)}
-                            className={`py-2 px-3 rounded-xl text-xs font-extrabold border-2 transition-all ${
-                              selected
-                                ? 'bg-k-blue text-white border-k-blue shadow-xs'
-                                : 'bg-white text-k-ink border-k-border hover:border-k-blue/50'
-                            }`}
-                          >
-                            {slot} น.
-                          </button>
-                        );
-                      })}
+                  </div>
+                  <textarea
+                    id="visit-note-textarea"
+                    rows={4}
+                    value={visitNoteInput}
+                    onChange={(e) => setVisitNoteInput(e.target.value)}
+                    placeholder="บันทึกรายละเอียดการให้คำปรึกษา แผนการดูแล หรือข้อสังเกตทางคลินิก (เก็บเป็นความลับในตาราง visit_notes เฉพาะเจ้าหน้าที่ที่ล็อกอินเท่านั้น)..."
+                    className="w-full p-3.5 rounded-2xl border-2 border-k-border bg-k-surface text-xs font-medium text-k-ink placeholder:text-k-muted focus:bg-white focus:border-k-blue focus:outline-none resize-none leading-relaxed"
+                  />
+                </div>
+
+                {/* Section 2: Optional Next Follow-Up Appointment (Mon-Wed ONLY) */}
+                <div className="rounded-2xl bg-k-cream/85 border-2 border-k-border p-4 space-y-3.5">
+                  <label className="flex items-center justify-between gap-3 cursor-pointer select-none">
+                    <div className="flex items-center gap-2">
+                      <CalendarPlus className="w-4 h-4 text-k-blue shrink-0" />
+                      <div>
+                        <span className="text-xs font-extrabold text-k-ink block">
+                          สร้างนัดหมายครั้งถัดไป (Follow-up)
+                        </span>
+                        <span className="text-[11px] text-k-slate font-medium">
+                          หากเปิดไว้ ระบบจะสร้างคิวใหม่ให้อัตโนมัติและแจ้งวันนัดต่อในการ์ด LINE ด้วย
+                        </span>
+                      </div>
                     </div>
+                    <input
+                      type="checkbox"
+                      checked={hasNextAppt}
+                      onChange={(e) => setHasNextAppt(e.target.checked)}
+                      className="w-5 h-5 accent-[#1EC98F] rounded shrink-0"
+                    />
+                  </label>
+
+                  {hasNextAppt && (
+                    <div className="space-y-3 pt-3 border-t border-k-border animate-fadeIn">
+                      <div>
+                        <label
+                          htmlFor="next-appt-date"
+                          className="text-xs font-extrabold text-k-ink block mb-1.5"
+                        >
+                          เลือกวันที่นัดครั้งถัดไป ({formatIsoToThaiDisplay(nextApptIso)}) — {CLINIC_SERVICE_DAYS_LABEL}
+                        </label>
+                        <input
+                          id="next-appt-date"
+                          type="date"
+                          value={nextApptIso}
+                          min={new Date().toISOString().slice(0, 10)}
+                          onChange={(e) => setNextApptIso(e.target.value)}
+                          required
+                          className={`w-full px-3.5 py-2.5 rounded-xl border-2 bg-white text-xs font-bold text-k-ink focus:outline-none ${
+                            isNextApptValidDay
+                              ? 'border-k-border focus:border-k-blue'
+                              : 'border-k-coral focus:border-k-coral'
+                          }`}
+                        />
+                        {!isNextApptValidDay && (
+                          <p className="text-[11px] text-k-coral-deep font-bold mt-1 flex items-center gap-1">
+                            <AlertTriangle className="w-3.5 h-3.5 shrink-0" /> ศูนย์ศุภรเปิดเฉพาะวันจันทร์ / อังคาร / พุธ เท่านั้นครับ
+                          </p>
+                        )}
+                      </div>
+
+                      <div>
+                        <span className="text-xs font-extrabold text-k-ink block mb-1.5">
+                          เลือกช่วงเวลานัดต่อ ({CLINIC_SERVICE_HOURS_LABEL})
+                        </span>
+                        <div className="grid grid-cols-2 gap-2">
+                          {ALL_SERVICE_SLOTS.map((slot) => {
+                            const selected = nextApptSlot === slot;
+                            return (
+                              <button
+                                key={slot}
+                                type="button"
+                                onClick={() => setNextApptSlot(slot)}
+                                className={`py-2 px-3 rounded-xl text-xs font-extrabold border-2 transition-all ${
+                                  selected
+                                    ? 'bg-k-blue text-white border-k-blue shadow-xs'
+                                    : 'bg-white text-k-ink border-k-border hover:border-k-blue/50'
+                                }`}
+                              >
+                                {slot} น.
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Info Box about instant LINE Card #3 Push */}
+                <div className="rounded-2xl bg-k-mint-soft border border-k-mint/40 p-3.5 flex items-start gap-2.5 text-xs text-k-mint-deep">
+                  <Sparkles className="w-4 h-4 shrink-0 mt-0.5" />
+                  <div className="space-y-0.5">
+                    <p className="font-extrabold">
+                      {completingAppt.line_user_id
+                        ? 'พร้อมส่งการ์ด LINE สรุปหลังตรวจ + แบบประเมินน้องฟุกุ 5 ระดับทันที'
+                        : 'นัดหมายนี้ยังไม่ได้เชื่อม LINE User ID (จะบันทึกเฉพาะฐานข้อมูล)'}
+                    </p>
+                    <p className="text-[11px] font-medium text-k-ink/75">
+                      ทันทีที่กดยืนยัน ระบบจะเปลี่ยนสถานะเป็นเสร็จสิ้น{hasNextAppt ? ' สร้างคิวนัดครั้งถัดไป' : ''} และส่งการ์ดขอบคุณพร้อมไอคอนน้องฟุกุ 1–5 ให้ผู้รับบริการกดประเมินในแชท LINE ได้ทันที
+                    </p>
                   </div>
                 </div>
-              )}
-            </div>
-
-            {/* Info Box about instant LINE Card #3 Push */}
-            <div className="rounded-2xl bg-k-mint-soft border border-k-mint/40 p-3.5 flex items-start gap-2.5 text-xs text-k-mint-deep">
-              <Sparkles className="w-4 h-4 shrink-0 mt-0.5" />
-              <div className="space-y-0.5">
-                <p className="font-extrabold">
-                  {completingAppt.line_user_id
-                    ? 'พร้อมส่งการ์ด LINE สรุปหลังตรวจ + แบบประเมินน้องฟุกุ 5 ระดับทันที'
-                    : 'นัดหมายนี้ยังไม่ได้เชื่อม LINE User ID (จะบันทึกเฉพาะฐานข้อมูล)'}
-                </p>
-                <p className="text-[11px] font-medium text-k-ink/75">
-                  ทันทีที่กดยืนยัน ระบบจะเปลี่ยนสถานะเป็นเสร็จสิ้น{hasNextAppt ? ' สร้างคิวนัดครั้งถัดไป' : ''} และส่งการ์ดขอบคุณพร้อมไอคอนน้องฟุกุ 1–5 ให้ผู้รับบริการกดประเมินในแชท LINE ได้ทันที
-                </p>
               </div>
-            </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
-              <Button
-                type="button"
-                variant="outline"
-                size="md"
-                fullWidth
-                disabled={submittingVisit}
-                onClick={() => setCompletingAppt(null)}
-              >
-                ยกเลิก
-              </Button>
-              <Button
-                type="submit"
-                variant="primary"
-                size="md"
-                fullWidth
-                disabled={submittingVisit || !isNextApptValidDay}
-              >
-                {submittingVisit ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" /> กำลังบันทึกและส่ง LINE...
-                  </>
-                ) : (
-                  <>
-                    <CheckCircle2 className="w-4 h-4" /> ยืนยันจบการตรวจและส่งการ์ด
-                  </>
-                )}
-              </Button>
-            </div>
-          </form>
-        </div>
-      )}
+              {/* Fixed Clean Action Footer */}
+              <div className="px-6 py-4 border-t border-k-border bg-white grid grid-cols-1 sm:grid-cols-2 gap-2.5 shrink-0">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="md"
+                  fullWidth
+                  disabled={submittingVisit}
+                  onClick={() => setCompletingAppt(null)}
+                >
+                  ยกเลิก
+                </Button>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  size="md"
+                  fullWidth
+                  disabled={submittingVisit || !isNextApptValidDay}
+                >
+                  {submittingVisit ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" /> กำลังบันทึกและส่ง LINE...
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle2 className="w-4 h-4" /> ยืนยันจบการตรวจและส่งการ์ด
+                    </>
+                  )}
+                </Button>
+              </div>
+            </form>
+          </div>,
+          document.body
+        )}
     </div>
   );
 }

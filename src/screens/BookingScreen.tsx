@@ -264,7 +264,7 @@ function ThaiCalendarModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="thai-calendar-title"
-      className="fixed inset-0 z-[60] bg-k-ink/65 backdrop-blur-sm flex items-center justify-center p-4"
+      className="fixed inset-0 z-[60] !mt-0 bg-k-ink/60 backdrop-blur-md flex items-center justify-center p-4"
       onClick={onClose}
     >
       <div
@@ -2205,7 +2205,7 @@ export function BookingScreen({
           role="dialog"
           aria-modal="true"
           aria-labelledby="booking-receipt-title"
-          className="fixed inset-0 z-[60] bg-k-ink/65 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-[60] !mt-0 bg-k-ink/60 backdrop-blur-md flex items-center justify-center p-4"
         >
           <div className="bg-white rounded-squircle-lg max-w-md w-full max-h-[92vh] overflow-y-auto p-6 text-center space-y-4 shadow-2xl border-2 border-k-border">
             <div className="flex flex-col items-center">

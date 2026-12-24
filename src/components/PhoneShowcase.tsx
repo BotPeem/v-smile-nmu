@@ -134,8 +134,8 @@ const CHAPTERS: ChapterConfig[] = [
       },
       {
         id: 'breathing',
-        label: 'กล่องฝึกหายใจ Box Breathing',
-        sub: 'คลายเครียดจังหวะ 4-4-4-4 กดเริ่มเองเมื่อพร้อม',
+        label: 'มุมพักใจ · 4-4-4-4 & 4-7-8',
+        sub: 'ฝึกหายใจกับน้องฟุกุ กดเริ่มเองเมื่อพร้อม',
         icon: Wind,
         iconBg: 'bg-k-mint-soft',
         iconColor: 'text-k-mint-deep',
@@ -148,7 +148,7 @@ const CHAPTERS: ChapterConfig[] = [
     titleLine1: 'นัดหมายศูนย์ศุภร',
     titleLine2: 'สะดวกและเป็นส่วนตัว',
     description:
-      'เมื่อตรวจใจเสร็จแล้ว สามารถเลือกวันและรอบเวลาว่างเข้าพบนักจิตวิทยา ณ ศูนย์ศุภร ชั้น B3 อาคารทีปังกรรัศมีโชติ ได้ทันที',
+      'เปิดให้บริการเฉพาะวันจันทร์ / อังคาร / พุธ เวลา 09.00 - 12.00 น. และ 13.00 - 15.00 น. ณ ศูนย์ศุภร ชั้น B3 อาคารทีปังกรรัศมีโชติ',
     bg: '#6E8CEF',
     accentText: 'text-k-blue',
     cloud: 'blue',
@@ -158,24 +158,24 @@ const CHAPTERS: ChapterConfig[] = [
     steps: [
       {
         id: 'slots',
-        label: 'เลือกวันและรอบเวลาที่ว่างจริง',
-        sub: 'เช็กคิวแบบ Real-time ป้องกันการจองซ้ำซ้อน',
+        label: 'เลือกวัน (จ. / อ. / พ.) และรอบเวลาว่าง',
+        sub: 'รอบเช้า 09.00–12.00 น. และรอบบ่าย 13.00–15.00 น.',
         icon: Calendar,
         iconBg: 'bg-k-blue-soft',
         iconColor: 'text-k-blue',
       },
       {
         id: 'nickname',
-        label: 'กรอกเพียงนามแฝงและเบอร์โทรศัพท์',
-        sub: 'แจ้งเตือนนัดหมายต่อในแชท LINE OA และเลือกแนบผลเองได้',
+        label: 'แยกนักศึกษา / บุคลากร + เช็กประวัติ',
+        sub: 'เลือกสังกัด ใช้นามแฝงกับเบอร์โทร และแจ้งเตือนผ่าน LINE OA',
         icon: UserCheck,
         iconBg: 'bg-k-mint-soft',
         iconColor: 'text-k-mint-deep',
       },
       {
         id: 'supara',
-        label: 'เข้าพบศูนย์ศุภร + สายด่วน 1323',
-        sub: 'ชั้น B3 อาคารทีปังกรรัศมีโชติ พร้อมปุ่มโทรฉุกเฉิน',
+        label: 'รับการ์ด LINE + Hot line ศูนย์ศุภร',
+        sub: 'โทร. 063-946-7477 / 063-946-7988 หรือ 1323 (24 ชม.)',
         icon: Phone,
         iconBg: 'bg-k-coral-soft',
         iconColor: 'text-k-coral',
@@ -212,39 +212,39 @@ function PhoneScreenContent({ stepId }: { stepId: string }) {
 
     case 'rich-menu':
       return (
-        <div className="flex-1 bg-[#8CABD9]/25 flex flex-col justify-between p-3 animate-fadeIn">
-          <div className="space-y-2.5">
-            <div className="bg-white rounded-xl px-3 py-2 flex items-center gap-2 shadow-xs">
-              <img src="/nmu-smile-icon.png" alt="NMU" className="w-7 h-7 rounded-full" />
-              <div>
-                <p className="text-[11px] font-extrabold text-k-ink">NMU-Smile (ศูนย์ศุภร)</p>
-                <p className="text-[9px] text-k-mint-deep font-semibold">LINE Official Account</p>
+        <div className="flex-1 bg-[#8CABD9]/35 flex flex-col justify-between animate-fadeIn">
+          {/* Realistic LINE OA Chat Header + Greeting Bubble */}
+          <div className="p-2.5 space-y-2">
+            <div className="bg-white/95 rounded-xl px-2.5 py-1.5 flex items-center gap-2 shadow-xs">
+              <img
+                src="/nmu-smile-icon.png"
+                alt="NMU-Smile"
+                className="w-6 h-6 rounded-full border border-k-border object-cover shrink-0"
+              />
+              <div className="min-w-0">
+                <p className="text-[10.5px] font-extrabold text-k-ink truncate">
+                  NMU-Smile (ศูนย์ศุภร)
+                </p>
+                <p className="text-[8.5px] text-k-mint-deep font-semibold leading-none">
+                  LINE Official Account
+                </p>
               </div>
             </div>
-            <div className="bg-white rounded-2xl rounded-tl-sm p-3 shadow-xs text-[10px] text-k-ink leading-relaxed max-w-[92%]">
-              สวัสดีครับ ยินดีที่ได้ดูแลใจคุณนะ แตะเมนูด้านล่างเพื่อเริ่มคัดกรองมาตรฐาน 2Q–9Q–8Q–ST-5 แบบไม่ระบุตัวตนได้เลยครับ
+            <div className="bg-white rounded-2xl rounded-tl-sm px-3 py-2 shadow-xs text-[9.5px] text-k-ink leading-relaxed max-w-[94%]">
+              สวัสดีครับ น้องฟุกุยินดีดูแลใจคุณนะ แตะเมนูด้านล่างเพื่อตรวจสุขภาพใจ นัดหมาย หรือแวะมุมพักใจได้เลยครับ
             </div>
           </div>
 
-          <div className="bg-white rounded-2xl p-2 shadow-card-clean border border-k-border space-y-1.5">
-            <p className="text-[9px] font-bold text-center text-k-muted">Rich Menu • NMU-Smile</p>
-            <div className="grid grid-cols-2 gap-1.5">
-              <div className="bg-k-mint text-white rounded-xl p-2 text-center">
-                <ClipboardCheck className="w-4 h-4 mx-auto mb-0.5" />
-                <span className="text-[9px] font-extrabold block">คัดกรองมาตรฐาน</span>
-              </div>
-              <div className="bg-k-yellow text-k-ink rounded-xl p-2 text-center">
-                <Wind className="w-4 h-4 mx-auto mb-0.5" />
-                <span className="text-[9px] font-extrabold block">มุมพักใจ</span>
-              </div>
-              <div className="bg-k-blue text-white rounded-xl p-2 text-center">
-                <Calendar className="w-4 h-4 mx-auto mb-0.5" />
-                <span className="text-[9px] font-extrabold block">นัดศูนย์ศุภร</span>
-              </div>
-              <div className="bg-k-coral text-white rounded-xl p-2 text-center">
-                <Phone className="w-4 h-4 mx-auto mb-0.5" />
-                <span className="text-[9px] font-extrabold block">สายด่วน 1323</span>
-              </div>
+          {/* ACTUAL 3-Panel Rich Menu (Matching real LINE OA 2500x1686 design 1:1!) */}
+          <div className="bg-white border-t border-black/10 shadow-[0_-4px_14px_rgba(0,0,0,0.06)]">
+            <img
+              src="/images/line/rich-menu-preview.jpg"
+              alt="Rich Menu NMU-Smile 3 ช่อง (ตรวจสุขภาพจิต / นัดหมาย / มุมพักใจ)"
+              className="w-full aspect-[2500/1686] object-cover block"
+            />
+            <div className="py-1.5 px-3 bg-[#F7F8FA] border-t border-black/5 flex items-center justify-center gap-1.5 text-[9px] font-bold text-k-slate">
+              <span>เมนู</span>
+              <span className="text-[7px]">&#9660;</span>
             </div>
           </div>
         </div>
@@ -383,14 +383,14 @@ function PhoneScreenContent({ stepId }: { stepId: string }) {
       return (
         <div className="flex-1 bg-k-mint-soft/75 p-4 flex flex-col items-center justify-center text-center space-y-3 animate-fadeIn">
           <span className="px-2.5 py-0.5 rounded-full bg-white text-k-mint-deep text-[10px] font-extrabold">
-            Box Breathing 4-4-4-4
+            มุมพักใจ · 4-4-4-4 / 4-7-8
           </span>
           <div className="w-32 h-32 rounded-full bg-white border-4 border-k-mint flex flex-col items-center justify-center shadow-card-clean">
             <Mascot mood="breathing" size={70} animate={false} />
             <span className="text-[10px] font-extrabold text-k-mint-deep mt-0.5">พร้อมเริ่มฝึก</span>
           </div>
           <p className="text-[11px] font-bold text-k-ink">
-            กดเริ่มฝึกด้วยตนเองเมื่ออ่านขั้นตอนพร้อมแล้ว
+            เลือกโหมด 4-4-4-4 หรือ 4-7-8 (3 หรือ 5 รอบ) แล้วกดเริ่มเองเมื่อพร้อม
           </p>
           <div className="px-5 py-2 rounded-full bg-k-mint text-white text-[11px] font-bold shadow-cta-mint">
             เริ่มฝึกหายใจ
@@ -401,18 +401,18 @@ function PhoneScreenContent({ stepId }: { stepId: string }) {
     case 'slots':
       return (
         <div className="flex-1 bg-k-surface p-3.5 flex flex-col justify-between animate-fadeIn">
-          <div className="space-y-2.5">
-            <div className="bg-k-blue-soft rounded-xl p-2 flex items-center gap-1.5 text-[10px] font-bold text-k-blue">
+          <div className="space-y-2">
+            <div className="bg-k-blue-soft rounded-xl p-2 flex items-center gap-1.5 text-[9.5px] font-bold text-k-blue">
               <MapPin className="w-3.5 h-3.5 shrink-0" />
-              <span>ศูนย์ศุภร ชั้น B3 อาคารทีปังกรรัศมีโชติ</span>
+              <span>ศูนย์ศุภร ชั้น B3 • จ. / อ. / พ. เท่านั้น</span>
             </div>
-            <div className="space-y-1.5">
-              <p className="text-[10px] font-bold text-k-ink">เลือกวันที่สะดวก</p>
+            <div className="space-y-1">
+              <p className="text-[9.5px] font-bold text-k-ink">เลือกวันที่สะดวก</p>
               <div className="grid grid-cols-4 gap-1">
-                {['จ. 21', 'อ. 22', 'พ. 23', 'กำหนดวัน'].map((d, i) => (
+                {['จ. 28', 'อ. 29', 'พ. 30', 'กำหนดวัน'].map((d, i) => (
                   <div
                     key={d}
-                    className={`py-1.5 px-1 rounded-xl text-center text-[8.5px] font-bold border leading-tight ${
+                    className={`py-1.5 px-0.5 rounded-xl text-center text-[8px] font-bold border leading-tight ${
                       i === 0
                         ? 'bg-k-ink text-white border-k-ink'
                         : i === 3
@@ -425,17 +425,17 @@ function PhoneScreenContent({ stepId }: { stepId: string }) {
                 ))}
               </div>
             </div>
-            <div className="space-y-1.5">
-              <p className="text-[10px] font-bold text-k-ink">เลือกรอบเวลาว่างจริง</p>
-              <p className="text-[8.5px] font-bold text-k-muted">ช่วงเช้า</p>
-              <div className="grid grid-cols-2 gap-1.5">
+            <div className="space-y-1">
+              <p className="text-[8.5px] font-bold text-k-muted">ช่วงเช้า (09.00 - 12.00 น.)</p>
+              <div className="grid grid-cols-2 gap-1">
                 {[
                   { t: '09:00 - 10:00', active: true, full: false },
                   { t: '10:00 - 11:00', active: false, full: true },
+                  { t: '11:00 - 12:00', active: false, full: false },
                 ].map((s) => (
                   <div
                     key={s.t}
-                    className={`py-1.5 rounded-xl text-center text-[9px] font-bold border ${
+                    className={`py-1.5 rounded-lg text-center text-[8.5px] font-bold border ${
                       s.full
                         ? 'bg-gray-100 text-gray-400 line-through border-gray-200'
                         : s.active
@@ -447,24 +447,21 @@ function PhoneScreenContent({ stepId }: { stepId: string }) {
                   </div>
                 ))}
               </div>
-              <p className="text-[8.5px] font-bold text-k-muted pt-0.5">ช่วงบ่าย</p>
-              <div className="grid grid-cols-2 gap-1.5">
-                {[
-                  { t: '13:00 - 14:00', active: false, full: false },
-                  { t: '14:00 - 15:00', active: false, full: false },
-                ].map((s) => (
+              <p className="text-[8.5px] font-bold text-k-muted pt-0.5">ช่วงบ่าย (13.00 - 15.00 น.)</p>
+              <div className="grid grid-cols-2 gap-1">
+                {['13:00 - 14:00', '14:00 - 15:00'].map((t) => (
                   <div
-                    key={s.t}
-                    className="py-1.5 rounded-xl text-center text-[9px] font-bold border bg-white text-k-ink border-k-border"
+                    key={t}
+                    className="py-1.5 rounded-lg text-center text-[8.5px] font-bold border bg-white text-k-ink border-k-border"
                   >
-                    {s.t}
+                    {t}
                   </div>
                 ))}
               </div>
             </div>
           </div>
-          <div className="py-2 rounded-full bg-k-ink text-white text-center text-[10px] font-bold">
-            เชื่อมต่อคิวว่าง Real-time
+          <div className="py-1.5 rounded-full bg-k-ink text-white text-center text-[9.5px] font-bold">
+            เช็กคิวว่างอัตโนมัติ (จ. / อ. / พ.)
           </div>
         </div>
       );
@@ -472,30 +469,40 @@ function PhoneScreenContent({ stepId }: { stepId: string }) {
     case 'nickname':
       return (
         <div className="flex-1 bg-white p-3.5 flex flex-col justify-between animate-fadeIn">
-          <div className="space-y-2.5">
-            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-k-mint-soft text-k-mint-deep text-[9px] font-extrabold">
+          <div className="space-y-2">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-k-mint-soft text-k-mint-deep text-[8.5px] font-extrabold">
               <ShieldCheck className="w-3 h-3" /> ข้อมูลเป็นความลับ PDPA
             </span>
-            <div className="space-y-2">
-              <div className="space-y-1">
-                <span className="text-[10px] font-bold text-k-ink">ชื่อเล่น / นามแฝง</span>
-                <div className="px-3 py-2 rounded-xl bg-k-surface border border-k-border text-[11px] font-semibold text-k-ink">
+            <div className="grid grid-cols-2 gap-1.5">
+              <div className="py-1.5 px-2 rounded-xl bg-k-mint-soft border border-k-mint text-[9px] font-extrabold text-k-mint-deep text-center">
+                นักศึกษา
+              </div>
+              <div className="py-1.5 px-2 rounded-xl bg-k-surface border border-k-border text-[9px] font-bold text-k-slate text-center">
+                บุคลากร
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <div className="px-2.5 py-1.5 rounded-xl bg-k-surface border border-k-border text-[9.5px] font-semibold text-k-ink truncate">
+                คณะแพทยศาสตร์วชิรพยาบาล (ปี 1)
+              </div>
+              <div className="grid grid-cols-2 gap-1.5">
+                <div className="px-2.5 py-1.5 rounded-xl bg-k-surface border border-k-border text-[9.5px] font-semibold text-k-ink">
                   น้องฟุกุ
                 </div>
-              </div>
-              <div className="space-y-1">
-                <span className="text-[10px] font-bold text-k-ink">เบอร์โทรศัพท์</span>
-                <div className="px-3 py-2 rounded-xl bg-k-surface border border-k-border text-[11px] font-semibold text-k-ink">
+                <div className="px-2.5 py-1.5 rounded-xl bg-k-surface border border-k-border text-[9.5px] font-semibold text-k-ink">
                   08x-xxx-xxxx
                 </div>
               </div>
-              <div className="p-2 rounded-xl bg-k-mint-soft/70 border border-k-mint/30 text-[9px] font-bold text-k-mint-deep flex items-center gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                <span>เลือกยินยอมแนบผลคัดกรองเองได้</span>
+              <div className="p-2 rounded-xl bg-k-cream border border-k-border space-y-1">
+                <span className="block text-[8.5px] font-extrabold text-k-ink">ประวัติรับบริการ</span>
+                <div className="grid grid-cols-2 gap-1 text-[8px] font-bold">
+                  <span className="py-1 rounded-lg bg-k-ink text-white text-center">ครั้งแรก</span>
+                  <span className="py-1 rounded-lg bg-white border border-k-border text-k-ink text-center">เคยรับบริการแล้ว</span>
+                </div>
               </div>
             </div>
           </div>
-          <div className="py-2.5 rounded-full bg-k-blue text-white text-center text-[11px] font-bold">
+          <div className="py-2 rounded-full bg-k-blue text-white text-center text-[10px] font-bold">
             ยืนยันส่งคำขอนัดหมาย
           </div>
         </div>
@@ -504,23 +511,28 @@ function PhoneScreenContent({ stepId }: { stepId: string }) {
     case 'supara':
     default:
       return (
-        <div className="flex-1 bg-k-surface p-3.5 flex flex-col justify-center items-center text-center space-y-2.5 animate-fadeIn">
-          <div className="w-11 h-11 rounded-full bg-k-mint-soft text-k-mint-deep flex items-center justify-center">
-            <CheckCircle2 className="w-6 h-6" />
+        <div className="flex-1 bg-k-surface p-3.5 flex flex-col justify-center items-center text-center space-y-2 animate-fadeIn">
+          <div className="w-10 h-10 rounded-full bg-k-mint-soft text-k-mint-deep flex items-center justify-center">
+            <CheckCircle2 className="w-5 h-5" />
           </div>
           <div>
             <p className="text-xs font-extrabold text-k-ink">ส่งคำขอนัดหมายสำเร็จ!</p>
-            <p className="text-[11px] font-extrabold text-k-blue mt-0.5">รหัสอ้างอิง: BK-8421</p>
+            <p className="text-[10.5px] font-extrabold text-k-blue mt-0.5">
+              รหัสอ้างอิง: BK-4821
+            </p>
           </div>
-          <div className="w-full bg-white rounded-2xl p-3 text-left text-[10px] text-k-slate space-y-1 border border-k-border">
+          <div className="w-full bg-white rounded-2xl p-2.5 text-left text-[9.5px] text-k-slate space-y-1 border border-k-border">
             <p>
               <strong className="text-k-ink">สถานที่:</strong> ศูนย์ศุภร ชั้น B3 อาคารทีปังกรรัศมีโชติ
             </p>
             <p>
-              <strong className="text-k-ink">รูปแบบ:</strong> พบนักจิตวิทยาแบบส่วนตัว (On-site)
+              <strong className="text-k-ink">เวลาทำการ:</strong> จ. / อ. / พ. (09.00–12.00, 13.00–15.00)
+            </p>
+            <p>
+              <strong className="text-k-ink">Hot line:</strong> 063-946-7477, 063-946-7988
             </p>
           </div>
-          <div className="w-full rounded-xl bg-k-coral text-white py-2 px-3 flex items-center justify-center gap-1.5 text-[10px] font-extrabold shadow-sm">
+          <div className="w-full rounded-xl bg-k-coral text-white py-2 px-3 flex items-center justify-center gap-1.5 text-[9.5px] font-extrabold shadow-sm">
             <Phone className="w-3.5 h-3.5" /> สายด่วนสุขภาพจิต 1323 (24 ชม.)
           </div>
         </div>

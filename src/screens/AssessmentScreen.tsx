@@ -586,7 +586,7 @@ export function AssessmentScreen({
           role="dialog"
           aria-modal="true"
           aria-labelledby="safety-trigger-title"
-          className="fixed inset-0 z-[60] bg-k-ink/70 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-[60] !mt-0 bg-k-ink/65 backdrop-blur-md flex items-center justify-center p-4"
         >
           <div className="bg-white rounded-squircle-lg max-w-md w-full max-h-[92vh] overflow-y-auto p-6 shadow-2xl border-2 border-k-coral/50 space-y-4">
             <div className="flex items-center gap-3.5">
@@ -685,7 +685,7 @@ export function AssessmentScreen({
       {/* Safe Exit Confirmation Modal */}
       {showExitConfirm && (
         <div
-          className="fixed inset-0 z-50 bg-k-ink/50 backdrop-blur-sm flex items-center justify-center p-4 animate-fadeIn"
+          className="fixed inset-0 z-50 !mt-0 bg-k-ink/55 backdrop-blur-md flex items-center justify-center p-4 animate-fadeIn"
           onClick={() => setShowExitConfirm(false)}
         >
           <div

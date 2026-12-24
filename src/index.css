@@ -97,6 +97,26 @@
   background: #1EC98F;
 }
 
+/* Sleek inset scrollbar for rounded dialog modals */
+.modal-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: #D4C8AE transparent;
+}
+.modal-scrollbar::-webkit-scrollbar {
+  width: 6px;
+}
+.modal-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+  margin: 10px 0;
+}
+.modal-scrollbar::-webkit-scrollbar-thumb {
+  background: #D4C8AE;
+  border-radius: 9999px;
+}
+.modal-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: #B5A78A;
+}
+
 /* Biologically-inspired Nong Fuku Owl breathing animation helpers */
 .fuku-owl {
   transform-origin: bottom center;

@@ -100,10 +100,10 @@ export const TWOQ_QUESTIONS: Question[] = [
 
 // 2. 9Q (ประเมินความรุนแรงของโรคซึมเศร้า 9 คำถาม, 0-27 คะแนน)
 const nineQOptions = [
-  { label: 'ไม่มีเลย (0 คะแนน)', score: 0 },
-  { label: 'เป็นบางวัน 1–7 วัน (1 คะแนน)', score: 1 },
-  { label: 'เป็นบ่อย มากกว่า 7 วัน (2 คะแนน)', score: 2 },
-  { label: 'เป็นทุกวัน (3 คะแนน)', score: 3 },
+  { label: 'ไม่มีเลย', score: 0 },
+  { label: 'เป็นบางวัน (1–7 วัน)', score: 1 },
+  { label: 'เป็นบ่อย (มากกว่า 7 วัน)', score: 2 },
+  { label: 'เป็นทุกวัน', score: 3 },
 ];
 
 export const NINEQ_QUESTIONS: Question[] = [
@@ -298,10 +298,10 @@ export const EIGHTQ_QUESTIONS: Question[] = [
 
 // 4. ST-5 (แบบประเมินความเครียด 5 ข้อ กรมสุขภาพจิต, 0-15 คะแนน)
 const st5Options = [
-  { label: 'แทบไม่มี (0 คะแนน)', score: 0 },
-  { label: 'เป็นบางครั้ง (1 คะแนน)', score: 1 },
-  { label: 'บ่อยครั้ง (2 คะแนน)', score: 2 },
-  { label: 'เป็นประจำ (3 คะแนน)', score: 3 },
+  { label: 'แทบไม่มี', score: 0 },
+  { label: 'เป็นบางครั้ง', score: 1 },
+  { label: 'บ่อยครั้ง', score: 2 },
+  { label: 'เป็นประจำ', score: 3 },
 ];
 
 export const ST5_QUESTIONS: Question[] = [
@@ -353,12 +353,12 @@ export const ST5_QUESTIONS: Question[] = [
 
 // 5. WHO-5 (5 Questions, 0-5 scale -> 0-25)
 const who5Options = [
-  { label: 'ไม่มีเวลาใดเลย (0 คะแนน)', score: 0 },
-  { label: 'มีเป็นบางครั้ง (1 คะแนน)', score: 1 },
-  { label: 'มีน้อยกว่าครึ่งหนึ่งของเวลา (2 คะแนน)', score: 2 },
-  { label: 'มีมากกว่าครึ่งหนึ่งของเวลา (3 คะแนน)', score: 3 },
-  { label: 'มีเกือบตลอดเวลา (4 คะแนน)', score: 4 },
-  { label: 'มีตลอดเวลา (5 คะแนน)', score: 5 },
+  { label: 'ไม่มีเวลาใดเลย', score: 0 },
+  { label: 'มีเป็นบางครั้ง', score: 1 },
+  { label: 'มีน้อยกว่าครึ่งหนึ่งของเวลา', score: 2 },
+  { label: 'มีมากกว่าครึ่งหนึ่งของเวลา', score: 3 },
+  { label: 'มีเกือบตลอดเวลา', score: 4 },
+  { label: 'มีตลอดเวลา', score: 5 },
 ];
 
 export const WHO5_QUESTIONS: Question[] = [
@@ -406,11 +406,11 @@ export const WHO5_QUESTIONS: Question[] = [
 
 // 6. CBI Thai - Personal Burnout (6 Questions, 0-4 scale -> 0-100%)
 const cbiOptions = [
-  { label: 'ไม่เคยเลย (0 คะแนน)', score: 0 },
-  { label: 'นาน ๆ ครั้ง (1 คะแนน)', score: 1 },
-  { label: 'บางครั้ง (2 คะแนน)', score: 2 },
-  { label: 'บ่อย ๆ (3 คะแนน)', score: 3 },
-  { label: 'เป็นประจำทุกวัน (4 คะแนน)', score: 4 },
+  { label: 'ไม่เคยเลย', score: 0 },
+  { label: 'นาน ๆ ครั้ง', score: 1 },
+  { label: 'บางครั้ง', score: 2 },
+  { label: 'บ่อย ๆ', score: 3 },
+  { label: 'เป็นประจำทุกวัน', score: 4 },
 ];
 
 export const CBI_QUESTIONS: Question[] = [
