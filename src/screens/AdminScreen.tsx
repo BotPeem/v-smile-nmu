@@ -5,6 +5,13 @@ import { Mascot } from '../components/Mascot';
 import { Button } from '../components/Button';
 import { LineFlexPreview } from '../components/LineFlexPreview';
 import { AdminAnalytics, AnalyticsFeedbackRow } from '../components/AdminAnalytics';
+import { ScreeningAnalytics, ScreeningLogRow } from '../components/ScreeningAnalytics';
+import {
+  QrManagerAndAnalytics,
+  QrCampaignRow,
+  QrScanRow,
+} from '../components/QrManagerAndAnalytics';
+import { ThaiDateInputButton, formatIsoToDmy } from '../components/ThaiCalendar';
 import {
   AffiliationCategory,
   AffiliationOptionRecord,
@@ -62,6 +69,9 @@ import {
   History,
   Save,
   RotateCcw,
+  CalendarOff,
+  QrCode,
+  Activity,
 } from 'lucide-react';
 
 interface AdminScreenProps {
@@ -70,7 +80,16 @@ interface AdminScreenProps {
 }
 
 type AppointmentStatus = 'pending' | 'confirmed' | 'completed' | 'cancelled' | 'rescheduled';
-type AdminWorkspaceTab = 'queue' | 'analytics' | 'quotas' | 'affiliations';
+type AdminWorkspaceTab = 'queue' | 'analytics' | 'qr' | 'quotas' | 'affiliations';
+type AnalyticsSubTab = 'bookings' | 'screenings';
+
+interface ClosedDateRecord {
+  id: string;
+  date_iso: string;
+  reason: string;
+  created_by?: string;
+  created_at?: string;
+}
 
 interface SlotQuotaOverrideRecord {
   id: string;
@@ -194,6 +213,7 @@ export function AdminScreen({ onBack, onOpenFeedbackPreview }: AdminScreenProps)
   const [resetLoading, setResetLoading] = useState(false);
 
   const [activeTab, setActiveTab] = useState<AdminWorkspaceTab>('queue');
+  const [analyticsSubTab, setAnalyticsSubTab] = useState<AnalyticsSubTab>('bookings');
   const [appointments, setAppointments] = useState<AppointmentRecord[]>([]);
   const [visitNotesMap, setVisitNotesMap] = useState<Record<string, VisitNoteRecord>>({});
   const [evaluationsMap, setEvaluationsMap] = useState<Record<string, EvaluationRecord>>({});
@@ -202,6 +222,16 @@ export function AdminScreen({ onBack, onOpenFeedbackPreview }: AdminScreenProps)
   );
   const [affTableReady, setAffTableReady] = useState<boolean>(true);
   const [anonymousFeedbacks, setAnonymousFeedbacks] = useState<AnalyticsFeedbackRow[]>([]);
+  const [screeningLogs, setScreeningLogs] = useState<ScreeningLogRow[]>([]);
+  const [screeningTableReady, setScreeningTableReady] = useState<boolean>(true);
+  const [qrCampaigns, setQrCampaigns] = useState<QrCampaignRow[]>([]);
+  const [qrScans, setQrScans] = useState<QrScanRow[]>([]);
+  const [qrTablesReady, setQrTablesReady] = useState<boolean>(true);
+  const [closedDates, setClosedDates] = useState<ClosedDateRecord[]>([]);
+  const [closedTableReady, setClosedTableReady] = useState<boolean>(true);
+  const [holidayDateIso, setHolidayDateIso] = useState<string>(getNextServiceDayIso);
+  const [holidayReason, setHolidayReason] = useState<string>('');
+  const [savingHoliday, setSavingHoliday] = useState<boolean>(false);
   const [defaultSlotCapacity, setDefaultSlotCapacity] = useState<number>(2);
   const [draftDefaultCapacity, setDraftDefaultCapacity] = useState<number>(2);
   const [quotaOverrides, setQuotaOverrides] = useState<SlotQuotaOverrideRecord[]>([]);
@@ -289,7 +319,18 @@ export function AdminScreen({ onBack, onOpenFeedbackPreview }: AdminScreenProps)
         if (error) throw new Error(error.message);
         setAppointments((data as AppointmentRecord[]) || []);
 
-        const [notesRes, evalsRes, affRes, fbRes, settingsRes, overridesRes] = await Promise.all([
+        const [
+          notesRes,
+          evalsRes,
+          affRes,
+          fbRes,
+          settingsRes,
+          overridesRes,
+          closedRes,
+          screeningsRes,
+          qrCampRes,
+          qrScansRes,
+        ] = await Promise.all([
           supabase.from('visit_notes').select('*').order('created_at', { ascending: false }),
           supabase.from('evaluations').select('*'),
           supabase
@@ -310,6 +351,24 @@ export function AdminScreen({ onBack, onOpenFeedbackPreview }: AdminScreenProps)
             .from('slot_quota_overrides')
             .select('*')
             .order('date_iso', { ascending: true }),
+          supabase
+            .from('closed_dates')
+            .select('*')
+            .order('date_iso', { ascending: true }),
+          supabase
+            .from('screening_logs')
+            .select('*')
+            .order('created_at', { ascending: false })
+            .limit(2000),
+          supabase
+            .from('qr_campaigns')
+            .select('*')
+            .order('created_at', { ascending: false }),
+          supabase
+            .from('qr_scans')
+            .select('*')
+            .order('created_at', { ascending: false })
+            .limit(5000),
         ]);
 
         if (!notesRes.error && Array.isArray(notesRes.data)) {
@@ -352,6 +411,28 @@ export function AdminScreen({ onBack, onOpenFeedbackPreview }: AdminScreenProps)
           setQuotaOverrides((overridesRes.data as SlotQuotaOverrideRecord[]) || []);
         } else if (settingsRes.error || overridesRes.error) {
           setQuotaTablesReady(false);
+        }
+
+        if (!closedRes.error && Array.isArray(closedRes.data)) {
+          setClosedTableReady(true);
+          setClosedDates(closedRes.data as ClosedDateRecord[]);
+        } else if (closedRes.error) {
+          setClosedTableReady(false);
+        }
+
+        if (!screeningsRes.error && Array.isArray(screeningsRes.data)) {
+          setScreeningTableReady(true);
+          setScreeningLogs(screeningsRes.data as ScreeningLogRow[]);
+        } else if (screeningsRes.error) {
+          setScreeningTableReady(false);
+        }
+
+        if (!qrCampRes.error && !qrScansRes.error) {
+          setQrTablesReady(true);
+          setQrCampaigns((qrCampRes.data as QrCampaignRow[]) || []);
+          setQrScans((qrScansRes.data as QrScanRow[]) || []);
+        } else if (qrCampRes.error || qrScansRes.error) {
+          setQrTablesReady(false);
         }
 
         setLastUpdated(
@@ -419,6 +500,27 @@ export function AdminScreen({ onBack, onOpenFeedbackPreview }: AdminScreenProps)
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'booking_settings' },
+        () => {
+          fetchAppointments(true);
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'closed_dates' },
+        () => {
+          fetchAppointments(true);
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'screening_logs' },
+        () => {
+          fetchAppointments(true);
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'qr_scans' },
         () => {
           fetchAppointments(true);
         }
@@ -688,6 +790,66 @@ export function AdminScreen({ onBack, onOpenFeedbackPreview }: AdminScreenProps)
       setDataError(err instanceof Error ? err.message : 'ไม่สามารถรีเซ็ตโควต้าได้');
     } finally {
       setSavingDayQuota(false);
+    }
+  };
+
+  const closedDatesMap = useMemo(() => {
+    const map: Record<string, string> = {};
+    for (const row of closedDates) {
+      map[row.date_iso] = row.reason || 'วันหยุดทำการ';
+    }
+    return map;
+  }, [closedDates]);
+
+  const handleSaveClosedDate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanReason = holidayReason.trim();
+    if (!holidayDateIso || !cleanReason) return;
+    if (!supabase || !closedTableReady) {
+      setDataError('กรุณารันไฟล์ supabase_setup.sql ล่าสุดใน Supabase SQL Editor ก่อนตั้งค่าวันหยุดครับ');
+      return;
+    }
+    setSavingHoliday(true);
+    setDataError(null);
+    try {
+      const { error } = await supabase.from('closed_dates').upsert(
+        [
+          {
+            date_iso: holidayDateIso,
+            reason: cleanReason,
+            created_by: sessionEmail || '',
+          },
+        ],
+        { onConflict: 'date_iso' }
+      );
+      if (error) throw new Error(error.message);
+      setHolidayReason('');
+      await fetchAppointments(true);
+      setActionToast(
+        `ตั้งวันที่ ${formatIsoToDmy(holidayDateIso, 'th')} เป็นวันปิดให้บริการ (${cleanReason}) เรียบร้อยแล้วครับ`
+      );
+    } catch (err) {
+      setDataError(err instanceof Error ? err.message : 'ไม่สามารถบันทึกวันปิดให้บริการได้');
+    } finally {
+      setSavingHoliday(false);
+    }
+  };
+
+  const handleRemoveClosedDate = async (row: ClosedDateRecord) => {
+    if (!supabase) return;
+    setSavingHoliday(true);
+    setDataError(null);
+    try {
+      const { error } = await supabase.from('closed_dates').delete().eq('id', row.id);
+      if (error) throw new Error(error.message);
+      setClosedDates((prev) => prev.filter((item) => item.id !== row.id));
+      setActionToast(
+        `เปิดรับจองวันที่ ${formatIsoToDmy(row.date_iso, 'th')} ตามปกติแล้วครับ`
+      );
+    } catch (err) {
+      setDataError(err instanceof Error ? err.message : 'ไม่สามารถลบวันหยุดได้');
+    } finally {
+      setSavingHoliday(false);
     }
   };
 
@@ -1585,8 +1747,8 @@ export function AdminScreen({ onBack, onOpenFeedbackPreview }: AdminScreenProps)
         </div>
       </div>
 
-      {/* 2. Primary 4-Tab Workspace Switcher */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 bg-white p-2 rounded-squircle border-2 border-k-border shadow-card-clean">
+      {/* 2. Primary 5-Tab Workspace Switcher */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2 bg-white p-2 rounded-squircle border-2 border-k-border shadow-card-clean">
         {(
           [
             {
@@ -1597,14 +1759,20 @@ export function AdminScreen({ onBack, onOpenFeedbackPreview }: AdminScreenProps)
             },
             {
               id: 'analytics',
-              label: 'สถิติ & ข้อเสนอแนะ',
-              sub: `Data Science • รีวิว & ข้อเสนอแนะ (${anonymousFeedbacks.length})`,
+              label: 'สถิติ & Data Science',
+              sub: `นัดหมาย (${stats.total}) • คัดกรอง (${screeningLogs.length})`,
               icon: BarChart3,
             },
             {
+              id: 'qr',
+              label: 'QR Code & จุดวาง',
+              sub: `${qrCampaigns.length} จุดวาง • ${qrScans.length} สแกน`,
+              icon: QrCode,
+            },
+            {
               id: 'quotas',
-              label: 'ตั้งค่าโควต้าคิว',
-              sub: `มาตรฐาน ${defaultSlotCapacity} คน/ชม. • พิเศษ ${overrideSummaryByDate.length} วัน`,
+              label: 'โควต้าคิว & วันหยุด',
+              sub: `${defaultSlotCapacity} คน/ชม. • ปิด ${closedDates.length} วัน`,
               icon: Users,
             },
             {
@@ -1693,15 +1861,59 @@ export function AdminScreen({ onBack, onOpenFeedbackPreview }: AdminScreenProps)
       )}
 
       {/* ===================================================================== */}
-      {/* TAB 2: STAFF STATISTICS, DATA SCIENCE & ANONYMOUS FEEDBACK            */}
+      {/* TAB 2: STAFF STATISTICS, DATA SCIENCE & MENTAL HEALTH SCREENINGS      */}
       {/* ===================================================================== */}
       {activeTab === 'analytics' && (
-        <AdminAnalytics
-          appointments={appointments}
-          evaluationsMap={evaluationsMap}
-          affiliationOptions={affiliationOptions}
-          anonymousFeedbacks={anonymousFeedbacks}
-          onDeleteFeedback={handleDeleteAnonymousFeedback}
+        <div className="space-y-4">
+          <div className="inline-flex flex-wrap gap-2 bg-white p-1.5 rounded-full border-2 border-k-border shadow-xs">
+            <button
+              type="button"
+              onClick={() => setAnalyticsSubTab('bookings')}
+              className={`px-4 py-2 rounded-full text-xs font-extrabold inline-flex items-center gap-1.5 transition-all ${
+                analyticsSubTab === 'bookings'
+                  ? 'bg-k-ink text-white shadow-xs'
+                  : 'text-k-slate hover:text-k-ink hover:bg-k-surface'
+              }`}
+            >
+              <BarChart3 className="w-3.5 h-3.5" /> สถิตินัดหมาย &amp; ข้อเสนอแนะ ({appointments.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setAnalyticsSubTab('screenings')}
+              className={`px-4 py-2 rounded-full text-xs font-extrabold inline-flex items-center gap-1.5 transition-all ${
+                analyticsSubTab === 'screenings'
+                  ? 'bg-k-mint text-white shadow-xs'
+                  : 'text-k-slate hover:text-k-ink hover:bg-k-surface'
+              }`}
+            >
+              <Activity className="w-3.5 h-3.5" /> สถิติการคัดกรองสุขภาพจิต ({screeningLogs.length})
+            </button>
+          </div>
+
+          {analyticsSubTab === 'bookings' ? (
+            <AdminAnalytics
+              appointments={appointments}
+              evaluationsMap={evaluationsMap}
+              affiliationOptions={affiliationOptions}
+              anonymousFeedbacks={anonymousFeedbacks}
+              onDeleteFeedback={handleDeleteAnonymousFeedback}
+            />
+          ) : (
+            <ScreeningAnalytics logs={screeningLogs} tableReady={screeningTableReady} />
+          )}
+        </div>
+      )}
+
+      {/* ===================================================================== */}
+      {/* TAB 3: QR CODE GENERATOR & PLACEMENT ATTRIBUTION DATA SCIENCE         */}
+      {/* ===================================================================== */}
+      {activeTab === 'qr' && (
+        <QrManagerAndAnalytics
+          campaigns={qrCampaigns}
+          scans={qrScans}
+          staffEmail={sessionEmail}
+          tableReady={qrTablesReady}
+          onRefresh={() => fetchAppointments(true)}
         />
       )}
 
@@ -1810,16 +2022,16 @@ export function AdminScreen({ onBack, onOpenFeedbackPreview }: AdminScreenProps)
                 </p>
               </div>
 
-              <div className="flex items-center gap-2">
-                <input
-                  type="date"
-                  value={quotaDateIso}
-                  onChange={(e) => setQuotaDateIso(e.target.value)}
-                  className="px-3.5 py-2 rounded-xl border-2 border-k-border bg-k-surface text-xs font-extrabold text-k-ink focus:bg-white focus:border-k-blue focus:outline-none"
+              <div className="w-full md:w-[300px] shrink-0">
+                <ThaiDateInputButton
+                  valueIso={quotaDateIso}
+                  onChangeIso={setQuotaDateIso}
+                  allowPastDates
+                  allowToday
+                  closedDatesMap={closedDatesMap}
+                  title="เลือกวันที่ตั้งโควต้า (วัน/เดือน/ปี พ.ศ.)"
+                  subtitle="รูปแบบ วัน/เดือน/ปี พ.ศ. เหมือนกันทั้งเว็บ"
                 />
-                <span className="px-3 py-2 rounded-xl bg-k-blue-soft text-k-blue-deep text-xs font-extrabold whitespace-nowrap">
-                  {formatIsoToThaiDisplay(quotaDateIso)}
-                </span>
               </div>
             </div>
 
@@ -2011,8 +2223,8 @@ export function AdminScreen({ onBack, onOpenFeedbackPreview }: AdminScreenProps)
                     >
                       <div className="space-y-1 min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-extrabold text-k-ink">
-                            {formatIsoToThaiDisplay(item.dateIso)} ({item.dateIso})
+                          <span className="font-extrabold text-k-ink tabular-nums">
+                            {formatIsoToDmy(item.dateIso, 'th')} ({formatIsoToThaiDisplay(item.dateIso)})
                           </span>
                           <span className="px-2 py-0.5 rounded-full bg-k-blue-soft text-k-blue-deep text-[10px] font-extrabold tabular-nums">
                             รวมรับ {totalDayCap} คิว/วัน
@@ -2044,11 +2256,140 @@ export function AdminScreen({ onBack, onOpenFeedbackPreview }: AdminScreenProps)
               </div>
             )}
           </div>
+          {/* Card D: Closed Holidays / Non-Service Day Manager */}
+          <div className="bg-white rounded-squircle-lg p-5 sm:p-6 border-2 border-k-coral/35 shadow-card-clean space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-xl bg-k-coral-soft text-k-coral-deep flex items-center justify-center shrink-0">
+                <CalendarOff className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-sm sm:text-base font-extrabold text-k-ink">
+                  กำหนดวันหยุดนักขัตฤกษ์ / วันปิดให้บริการ
+                </h3>
+                <p className="text-[11px] text-k-muted font-medium">
+                  เลือกวันที่และระบุชื่อวันหยุด เช่น วันขึ้นปีใหม่, วันมาฆบูชา — ระบบจะปิดการจองวันนั้นบนปฏิทินและหน้าจองนัดหมายให้อัตโนมัติทันที
+                </p>
+              </div>
+            </div>
+
+            {!closedTableReady && (
+              <div className="p-3 rounded-2xl bg-k-yellow-soft border border-k-yellow/60 text-xs font-bold text-k-yellow-deep">
+                ยังไม่พบตาราง <code>closed_dates</code> กรุณารัน <code>supabase_setup.sql</code> ล่าสุดก่อนครับ
+              </div>
+            )}
+
+            <form
+              onSubmit={handleSaveClosedDate}
+              className="grid grid-cols-1 md:grid-cols-12 gap-3 bg-k-cream p-4 rounded-2xl border border-k-border items-end"
+            >
+              <div className="md:col-span-5">
+                <label className="text-xs font-extrabold text-k-ink block mb-1.5">
+                  เลือกวันที่ปิดให้บริการ (วัน/เดือน/ปี พ.ศ.)
+                </label>
+                <ThaiDateInputButton
+                  valueIso={holidayDateIso}
+                  onChangeIso={setHolidayDateIso}
+                  allowToday
+                  closedDatesMap={closedDatesMap}
+                  title="เลือกวันหยุด / วันปิดให้บริการ"
+                  subtitle="กดวันที่ต้องการปิดรับจอง (วัน/เดือน/ปี พ.ศ.)"
+                />
+              </div>
+
+              <div className="md:col-span-5">
+                <label className="text-xs font-extrabold text-k-ink block mb-1.5">
+                  ระบุวันหยุด / เหตุผลที่ปิด <span className="text-k-coral">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={holidayReason}
+                  onChange={(e) => setHolidayReason(e.target.value)}
+                  placeholder="เช่น วันขึ้นปีใหม่, วันมาฆบูชา, วันหยุดชดเชย"
+                  className="w-full px-3.5 py-3 rounded-2xl border-2 border-k-border bg-white text-xs font-semibold text-k-ink placeholder:text-k-muted focus:border-k-coral focus:outline-none"
+                />
+              </div>
+
+              <div className="md:col-span-2">
+                <Button
+                  type="submit"
+                  variant="coral"
+                  size="md"
+                  fullWidth
+                  disabled={savingHoliday || !closedTableReady}
+                >
+                  {savingHoliday ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <>
+                      <CalendarOff className="w-4 h-4" /> ปิดวันนี้
+                    </>
+                  )}
+                </Button>
+              </div>
+            </form>
+
+            {/* Quick Holiday Name Presets */}
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+              <span className="font-bold text-k-muted">เติมคำด่วน:</span>
+              {[
+                'วันขึ้นปีใหม่',
+                'วันมาฆบูชา',
+                'วันจักรี',
+                'วันสงกรานต์',
+                'วันฉัตรมงคล',
+                'วันวิสาขบูชา',
+                'วันเข้าพรรษา',
+                'วันหยุดชดเชย',
+                'ปิดปรับปรุงระบบ / อบรมเจ้าหน้าที่',
+              ].map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => setHolidayReason(preset)}
+                  className="px-2.5 py-1 rounded-full bg-k-surface border border-k-border font-bold text-k-slate hover:border-k-coral hover:text-k-coral-deep transition-colors"
+                >
+                  {preset}
+                </button>
+              ))}
+            </div>
+
+            {/* Saved Closed Holidays List */}
+            {closedDates.length === 0 ? (
+              <p className="text-xs text-k-muted text-center py-4 bg-k-surface rounded-2xl">
+                ยังไม่มีวันหยุดพิเศษที่ตั้งปิดไว้ (เปิดทำการตามรอบจันทร์ / อังคาร / พุธ ปกติ)
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {closedDates.map((cd) => (
+                  <div
+                    key={cd.id}
+                    className="p-3.5 rounded-2xl bg-k-coral-soft/45 border border-k-coral/35 flex flex-wrap items-center justify-between gap-3 text-xs"
+                  >
+                    <div className="flex flex-wrap items-center gap-2 min-w-0">
+                      <span className="px-2.5 py-1 rounded-xl bg-white border border-k-coral/35 font-extrabold text-k-coral-deep tabular-nums">
+                        {formatIsoToDmy(cd.date_iso, 'th')}
+                      </span>
+                      <span className="font-extrabold text-k-ink">{cd.reason}</span>
+                      <span className="text-[11px] font-semibold text-k-slate">
+                        ({formatIsoToThaiDisplay(cd.date_iso)})
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={savingHoliday}
+                      onClick={() => handleRemoveClosedDate(cd)}
+                      className="px-3 py-1.5 rounded-full bg-white border border-k-border text-[11px] font-extrabold text-k-ink hover:bg-k-mint-soft hover:border-k-mint hover:text-k-mint-deep transition-colors"
+                    >
+                      เปิดรับจองตามปกติ
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       )}
-
-      {/* ===================================================================== */}
-      {/* TAB 3: DYNAMIC AFFILIATION & SHORT-COURSE TRAINING MANAGER            */}
       {/* ===================================================================== */}
       {activeTab === 'affiliations' && (
         <div className="space-y-5 animate-fadeIn">
@@ -3022,28 +3363,26 @@ export function AdminScreen({ onBack, onOpenFeedbackPreview }: AdminScreenProps)
                   {hasNextAppt && (
                     <div className="space-y-3 pt-3 border-t border-k-border animate-fadeIn">
                       <div>
-                        <label
-                          htmlFor="next-appt-date"
-                          className="text-xs font-extrabold text-k-ink block mb-1.5"
-                        >
-                          เลือกวันที่นัดครั้งถัดไป ({formatIsoToThaiDisplay(nextApptIso)}) — {CLINIC_SERVICE_DAYS_LABEL}
-                        </label>
-                        <input
-                          id="next-appt-date"
-                          type="date"
-                          value={nextApptIso}
-                          min={new Date().toISOString().slice(0, 10)}
-                          onChange={(e) => setNextApptIso(e.target.value)}
-                          required
-                          className={`w-full px-3.5 py-2.5 rounded-xl border-2 bg-white text-xs font-bold text-k-ink focus:outline-none ${
-                            isNextApptValidDay
-                              ? 'border-k-border focus:border-k-blue'
-                              : 'border-k-coral focus:border-k-coral'
-                          }`}
+                        <span className="text-xs font-extrabold text-k-ink block mb-1.5">
+                          เลือกวันที่นัดครั้งถัดไป (วัน/เดือน/ปี พ.ศ.) — {CLINIC_SERVICE_DAYS_LABEL}
+                        </span>
+                        <ThaiDateInputButton
+                          valueIso={nextApptIso}
+                          onChangeIso={setNextApptIso}
+                          onlyServiceDays
+                          allowToday={false}
+                          closedDatesMap={closedDatesMap}
+                          disableClosedDates
+                          error={!isNextApptValidDay || Boolean(closedDatesMap[nextApptIso])}
+                          title="เลือกวันที่นัดครั้งถัดไป (วัน/เดือน/ปี พ.ศ.)"
+                          subtitle="เลือกได้เฉพาะวันจันทร์ / อังคาร / พุธ (ไม่รวมวันหยุด)"
                         />
-                        {!isNextApptValidDay && (
+                        {(!isNextApptValidDay || closedDatesMap[nextApptIso]) && (
                           <p className="text-[11px] text-k-coral-deep font-bold mt-1 flex items-center gap-1">
-                            <AlertTriangle className="w-3.5 h-3.5 shrink-0" /> ศูนย์ศุภรเปิดเฉพาะวันจันทร์ / อังคาร / พุธ เท่านั้นครับ
+                            <AlertTriangle className="w-3.5 h-3.5 shrink-0" />{' '}
+                            {closedDatesMap[nextApptIso]
+                              ? `วันที่เลือกเป็นวันปิดให้บริการ (${closedDatesMap[nextApptIso]})`
+                              : 'ศูนย์ศุภรเปิดเฉพาะวันจันทร์ / อังคาร / พุธ เท่านั้นครับ'}
                           </p>
                         )}
                       </div>

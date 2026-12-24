@@ -3,6 +3,7 @@ import { AssessmentResult } from '../types/assessment';
 import { SummaryCard } from '../components/SummaryCard';
 import { generateCardCanvas } from '../utils/exportCard';
 import { Button } from '../components/Button';
+import { useLanguage } from '../contexts/LanguageContext';
 import {
   Download,
   Share2,
@@ -33,6 +34,7 @@ export function SummaryCardScreen({
   onOpenRelief,
   onBackToHome,
 }: SummaryCardScreenProps) {
+  const { t } = useLanguage();
   const [modalImage, setModalImage] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState(false);
 
@@ -129,7 +131,7 @@ export function SummaryCardScreen({
               Summary Card • {result.cardId}
             </span>
             <h1 className="text-base sm:text-2xl font-extrabold leading-tight">
-              การ์ดสรุปผลสุขภาวะทางใจ
+              {t('การ์ดสรุปผลสุขภาวะทางใจ', 'Mental Wellness Summary Card')}
             </h1>
           </div>
         </div>
@@ -236,18 +238,18 @@ export function SummaryCardScreen({
             {/* Save & Share Actions */}
             <div className="space-y-2.5">
               <h2 className="text-xs sm:text-sm font-extrabold text-k-ink">
-                บันทึกผลและไปต่อที่การนัดหมาย
+                {t('บันทึกผลและไปต่อที่การนัดหมาย', 'Save Card & Continue to Booking')}
               </h2>
 
               <div className="grid grid-cols-2 md:grid-cols-1 lg:grid-cols-2 gap-2.5">
                 <Button type="button" variant="outline" size="md" onClick={handleDownload}>
                   <Download className="w-4 h-4 shrink-0" />
-                  <span>บันทึก PNG</span>
+                  <span>{t('บันทึก PNG', 'Save PNG')}</span>
                 </Button>
 
                 <Button type="button" variant="primary" size="md" onClick={handleShare}>
                   <Share2 className="w-4 h-4 shrink-0" />
-                  <span>ส่งเข้า LINE</span>
+                  <span>{t('ส่งเข้า LINE', 'Share to LINE')}</span>
                 </Button>
               </div>
 

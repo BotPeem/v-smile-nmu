@@ -1,5 +1,6 @@
 import { useState, useMemo } from 'react';
 import { Mascot } from '../components/Mascot';
+import { useLanguage } from '../contexts/LanguageContext';
 import {
   ChevronDown,
   MapPin,
@@ -30,22 +31,29 @@ interface FaqItem {
   id: string;
   category: Exclude<FaqCategory, 'all'>;
   categoryLabel: string;
+  categoryLabelEn: string;
   q: string;
+  qEn: string;
   a: string;
+  aEn: string;
   icon: typeof Lock;
   iconBg: string;
   iconColor: string;
 }
 
 const CLINIC_LOCATION = 'ศูนย์ศุภร ชั้น B3 อาคารทีปังกรรัศมีโชติ มหาวิทยาลัยนวมินทราธิราช';
+const CLINIC_LOCATION_EN = 'Suphorn Center, Floor B3, Dipangkorn Rasmijoti Bldg., Navamindradhiraj University';
 
 const FAQS: FaqItem[] = [
   {
     id: 'confidentiality',
     category: 'privacy',
     categoryLabel: 'ความเป็นส่วนตัว',
+    categoryLabelEn: 'Privacy',
     q: 'มาพบศูนย์ศุภร มีใครรู้ไหม? จะมีประวัติในคณะหรือเกรดหรือไม่?',
+    qEn: 'Will anyone know if I visit Suphorn Center? Does it appear on my academic record?',
     a: 'เป็นความลับทางการแพทย์ 100% ครับ ข้อมูลทั้งหมดอยู่ภายใต้จรรยาบรรณวิชาชีพและกฎหมาย PDPA ไม่มีบุคคลภายนอก อาจารย์ คณะ หรือผู้บริหารสามารถเข้าถึงได้ และไม่มีการบันทึกลงในระบบทะเบียนประวัติการศึกษาหรือประวัติการทำงานใด ๆ ทั้งสิ้น',
+    aEn: '100% medically confidential under professional ethics and Thailand PDPA. No faculty, advisor, or administrator can access your records, and nothing is ever added to your academic or HR file.',
     icon: Lock,
     iconBg: 'bg-k-mint-soft',
     iconColor: 'text-k-mint-deep',
@@ -54,8 +62,11 @@ const FAQS: FaqItem[] = [
     id: 'client-side-data',
     category: 'privacy',
     categoryLabel: 'ความเป็นส่วนตัว',
+    categoryLabelEn: 'Privacy',
     q: 'ข้อมูลการทำแบบประเมินบน NMU-Smile ถูกจัดเก็บไว้ที่ไหน?',
-    a: 'คะแนนการประเมินทั้งหมดถูกคำนวณบนอุปกรณ์เบราว์เซอร์ของคุณ (Client-side) เท่านั้น ไม่มีการส่งคะแนนดิบไปเก็บไว้ในฐานข้อมูลกลาง คุณเป็นผู้ถือการ์ดสรุปผล (Summary Card) และตัดสินใจยื่นให้เจ้าหน้าที่ดูด้วยตนเองครับ',
+    qEn: 'How is my screening data protected on NMU-Smile?',
+    a: 'ผลการประเมินของคุณเป็นแบบไม่ระบุตัวตน 100% ไม่มีการเก็บชื่อ รหัสนักศึกษา เบอร์โทร หรือ LINE ID คู่กับผลคะแนน คุณเป็นผู้ถือการ์ดสรุปผล (Summary Card) และตัดสินใจยื่นให้เจ้าหน้าที่ดูด้วยตนเองครับ',
+    aEn: 'Your screening is 100% anonymous — no name, student ID, phone number, or LINE ID is ever linked to your score. You keep your Summary Card and choose whether to share it with a counselor.',
     icon: Smartphone,
     iconBg: 'bg-k-blue-soft',
     iconColor: 'text-k-blue-deep',
@@ -64,8 +75,11 @@ const FAQS: FaqItem[] = [
     id: 'no-judgment',
     category: 'service',
     categoryLabel: 'การรับบริการ',
+    categoryLabelEn: 'Counseling',
     q: 'นักจิตวิทยาจะตัดสินเราไหม และต้องเตรียมตัวอย่างไรก่อนมา?',
+    qEn: 'Will the psychologist judge me? How should I prepare?',
     a: 'นักจิตวิทยาจะไม่ตัดสิน ตำหนิ หรือตีตราใด ๆ ทั้งสิ้น บรรยากาศในการพูดคุยเป็นกันเองเหมือนคุยกับคนที่รับฟังและเข้าใจอย่างลึกซึ้ง คุณไม่ต้องเตรียมเอกสารหรือคำพูดให้สมบูรณ์แบบ เพียงแค่มาเล่าในสิ่งที่สบายใจได้เลยครับ',
+    aEn: 'Never. Sessions are warm, non-judgmental, and completely safe. You do not need to prepare documents or perfect words — simply come as you are and share at your own pace.',
     icon: HeartHandshake,
     iconBg: 'bg-k-yellow-soft',
     iconColor: 'text-k-yellow-deep',
@@ -74,8 +88,11 @@ const FAQS: FaqItem[] = [
     id: 'free-service',
     category: 'service',
     categoryLabel: 'การรับบริการ',
+    categoryLabelEn: 'Fees & Rights',
     q: 'ค่าใช้จ่ายในการเข้ารับบริการที่ศูนย์ศุภรเป็นอย่างไร?',
+    qEn: 'Are there any fees for Suphorn Center counseling?',
     a: 'สำหรับนักศึกษาและบุคลากร ม.นวมินทราธิราช ไม่มีค่าใช้จ่ายเฉพาะกรณีที่ย้ายสิทธิหลักประกันสุขภาพแห่งชาติ (บัตรทอง) มาที่โรงพยาบาลวชิรพยาบาลแล้วเท่านั้น หากยังไม่ได้ย้ายสิทธิมาที่โรงพยาบาลวชิรพยาบาลจะมีค่าบริการตามเกณฑ์ของโรงพยาบาลครับ (ส่วนการทำแบบคัดกรองออนไลน์บน NMU-Smile และการโทรสายด่วนสุขภาพจิต 1323 ใช้บริการฟรีตลอด 24 ชม.)',
+    aEn: 'Free of charge only for NMU students and staff who have transferred their Universal Coverage (Gold Card) healthcare right to Vajira Hospital; otherwise standard hospital fees apply. Online screening on NMU-Smile and Hotline 1323 are always free 24/7.',
     icon: BadgeCheck,
     iconBg: 'bg-k-mint-soft',
     iconColor: 'text-k-mint-deep',
@@ -84,8 +101,11 @@ const FAQS: FaqItem[] = [
     id: 'visit-process',
     category: 'service',
     categoryLabel: 'การรับบริการ',
+    categoryLabelEn: 'Visit Info',
     q: 'เมื่อนัดหมายแล้วต้องเดินทางไปที่ไหน และใช้เวลาพูดคุยนานเท่าไร?',
+    qEn: 'Where do I go for my appointment and how long is a session?',
     a: `สามารถเดินทางมาพบนักจิตวิทยาด้วยตนเองที่ ${CLINIC_LOCATION} ในวันและเวลาที่เจ้าหน้าที่ยืนยันคิว โดยปกติใช้เวลาพูดคุยประมาณ 45–60 นาทีในห้องให้คำปรึกษาส่วนตัว หากต้องการเลื่อนคิวสามารถแจ้งผ่านช่องทางที่เจ้าหน้าที่ติดต่อยืนยันได้ทันทีครับ`,
+    aEn: `Visit ${CLINIC_LOCATION_EN} at your confirmed Mon/Tue/Wed time slot. Each session lasts around 45–60 minutes in a private counseling room.`,
     icon: CalendarClock,
     iconBg: 'bg-k-blue-soft',
     iconColor: 'text-k-blue-deep',
@@ -94,8 +114,11 @@ const FAQS: FaqItem[] = [
     id: 'crisis-help',
     category: 'emergency',
     categoryLabel: 'ภาวะเร่งด่วน',
+    categoryLabelEn: 'Emergency',
     q: 'หากอยู่ในภาวะวิกฤตกลางดึก หรือต้องการคนรับฟังทันที ติดต่อที่ไหนได้บ้าง?',
+    qEn: 'Who can I call in an urgent crisis or late at night?',
     a: 'คุณสามารถกดโทรติดต่อ "สายด่วนสุขภาพจิต 1323" (กรมสุขภาพจิต) ได้ฟรีตลอด 24 ชั่วโมง หรือโทร Hot line ศูนย์ศุภร 063-946-7477 และ 063-946-7988 (วันจันทร์ / อังคาร / พุธ เวลา 09.00 - 12.00 น. และ 13.00 - 15.00 น.) และในกรณีฉุกเฉินทางการแพทย์สามารถติดต่อห้องฉุกเฉินวชิรพยาบาลได้ทันทีครับ',
+    aEn: 'Call the 24/7 Thailand Mental Health Hotline at 1323 (free), or Suphorn Center Hotlines 063-946-7477 / 063-946-7988 (Mon–Wed, 09:00–12:00 & 13:00–15:00). For medical emergencies, go directly to Vajira Hospital ER.',
     icon: PhoneCall,
     iconBg: 'bg-k-coral-soft',
     iconColor: 'text-k-coral-deep',
@@ -109,7 +132,15 @@ const PREP_CHECKLIST = [
   'ใช้เวลาพูดคุยรอบละประมาณ 45–60 นาที ในห้องส่วนตัวที่เป็นความลับและไร้การตัดสิน',
 ];
 
+const PREP_CHECKLIST_EN = [
+  'No paperwork or rehearsed speech required — just bring whatever is on your mind.',
+  'You may save your NMU-Smile Summary Card PNG to help start the conversation smoothly.',
+  'Share only what feels comfortable — you are always in control of your pace.',
+  'Sessions run about 45–60 minutes in a confidential, non-judgmental private room.',
+];
+
 export function FAQScreen({ onOpenAdmin }: FAQScreenProps) {
+  const { isEn, t } = useLanguage();
   const [openId, setOpenId] = useState<string | null>(FAQS[0].id);
   const [activeCategory, setActiveCategory] = useState<FaqCategory>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -132,6 +163,8 @@ export function FAQScreen({ onOpenAdmin }: FAQScreenProps) {
       return (
         faq.q.toLowerCase().includes(q) ||
         faq.a.toLowerCase().includes(q) ||
+        faq.qEn.toLowerCase().includes(q) ||
+        faq.aEn.toLowerCase().includes(q) ||
         faq.categoryLabel.toLowerCase().includes(q)
       );
     });
@@ -142,10 +175,10 @@ export function FAQScreen({ onOpenAdmin }: FAQScreenProps) {
   };
 
   const categories: { id: FaqCategory; label: string }[] = [
-    { id: 'all', label: 'ทั้งหมด' },
-    { id: 'privacy', label: 'ความเป็นส่วนตัว' },
-    { id: 'service', label: 'การรับบริการ' },
-    { id: 'emergency', label: 'ภาวะเร่งด่วน' },
+    { id: 'all', label: t('ทั้งหมด', 'All') },
+    { id: 'privacy', label: t('ความเป็นส่วนตัว', 'Privacy') },
+    { id: 'service', label: t('การรับบริการ', 'Service') },
+    { id: 'emergency', label: t('ภาวะเร่งด่วน', 'Emergency') },
   ];
 
   return (
@@ -154,13 +187,16 @@ export function FAQScreen({ onOpenAdmin }: FAQScreenProps) {
       <div className="rounded-squircle-lg bg-k-yellow dot-texture-light text-k-ink p-5 sm:p-7 flex items-center justify-between gap-4 shadow-card-clean">
         <div className="min-w-0">
           <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-k-ink text-white text-[10px] font-extrabold mb-1.5">
-            <ShieldCheck className="w-3 h-3 text-k-mint" /> พื้นที่ปลอดภัย ไร้การตีตรา
+            <ShieldCheck className="w-3 h-3 text-k-mint" /> {t('พื้นที่ปลอดภัย ไร้การตีตรา', 'Safe & Stigma-Free Space')}
           </span>
           <h1 className="text-xl sm:text-2xl font-extrabold flex items-center gap-2">
-            <HelpCircle className="w-6 h-6 shrink-0" /> ไขข้อข้องใจ &amp; สิทธิของคุณ
+            <HelpCircle className="w-6 h-6 shrink-0" /> {t('ไขข้อข้องใจ & สิทธิของคุณ', 'FAQ & Your Confidentiality Rights')}
           </h1>
           <p className="text-xs sm:text-sm font-semibold text-k-ink/80 mt-0.5">
-            De-Stigma &amp; Confidentiality Policy — ศูนย์ศุภร ม.นวมินทราธิราช
+            {t(
+              'De-Stigma & Confidentiality Policy — ศูนย์ศุภร ม.นวมินทราธิราช',
+              'De-Stigma & Confidentiality Policy — Suphorn Center, Navamindradhiraj University'
+            )}
           </p>
         </div>
         <div className="hidden sm:block shrink-0">
@@ -204,7 +240,7 @@ export function FAQScreen({ onOpenAdmin }: FAQScreenProps) {
             </div>
 
             <ul className="space-y-2.5 pt-3 border-t border-k-border">
-              {PREP_CHECKLIST.map((item, index) => (
+              {(isEn ? PREP_CHECKLIST_EN : PREP_CHECKLIST).map((item, index) => (
                 <li
                   key={index}
                   className="flex items-start gap-2.5 text-xs text-k-slate font-medium leading-relaxed"
@@ -399,10 +435,10 @@ export function FAQScreen({ onOpenAdmin }: FAQScreenProps) {
                         </div>
                         <div className="min-w-0">
                           <span className="text-[10px] font-extrabold text-k-muted block mb-0.5">
-                            {faq.categoryLabel}
+                            {isEn ? faq.categoryLabelEn : faq.categoryLabel}
                           </span>
                           <span className="text-xs sm:text-sm font-extrabold text-k-ink leading-snug block">
-                            {faq.q}
+                            {isEn ? faq.qEn : faq.q}
                           </span>
                         </div>
                       </div>
@@ -426,7 +462,7 @@ export function FAQScreen({ onOpenAdmin }: FAQScreenProps) {
                     >
                       <div className="overflow-hidden">
                         <div className="px-4 pb-4 pt-3 text-xs sm:text-sm text-k-slate font-medium leading-relaxed border-t border-k-border bg-k-surface/60 pl-4 sm:pl-16">
-                          {faq.a}
+                          {isEn ? faq.aEn : faq.a}
                         </div>
                       </div>
                     </div>

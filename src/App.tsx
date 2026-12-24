@@ -16,6 +16,9 @@ import { FeedbackScreen } from './screens/FeedbackScreen';
 import { DimensionKey } from './data/assessments';
 import { AssessmentResult } from './types/assessment';
 import { initLineLiff } from './lib/liff';
+import { initQrAttribution, trackQrConversion } from './lib/qrAttribution';
+import { logAnonymousScreening } from './lib/screeningTelemetry';
+import { useLanguage } from './contexts/LanguageContext';
 
 const VALID_TABS: TabType[] = [
   'home',
@@ -125,11 +128,17 @@ function scrollPageToTop() {
 }
 
 export default function App() {
+  const { lang, t } = useLanguage();
   const [currentTab, setCurrentTab] = useState<TabType>(resolveTabFromWindow);
   const [selectedDimension, setSelectedDimension] = useState<DimensionKey | undefined>(undefined);
   const [lastResult, setLastResult] = useState<AssessmentResult | null>(null);
   const [feedbackToken, setFeedbackToken] = useState<string | null>(resolveFeedbackTokenFromWindow);
   const [feedbackPreviewMode, setFeedbackPreviewMode] = useState(false);
+
+  // Record physical QR code scan attribution on landing (?qr=<code>)
+  useEffect(() => {
+    void initQrAttribution();
+  }, []);
 
   // Pre-initialize LINE LIFF at app startup and re-sync tab after LIFF unwraps `liff.state`
   useEffect(() => {
@@ -185,11 +194,17 @@ export default function App() {
     scrollPageToTop();
   }, []);
 
-  const handleAssessmentComplete = useCallback((result: AssessmentResult) => {
-    setLastResult(result);
-    setCurrentTab('summary');
-    scrollPageToTop();
-  }, []);
+  const handleAssessmentComplete = useCallback(
+    (result: AssessmentResult) => {
+      setLastResult(result);
+      setCurrentTab('summary');
+      scrollPageToTop();
+      // Silent 100% anonymous screening telemetry + QR conversion attribution
+      void logAnonymousScreening(result, lang);
+      void trackQrConversion('assessment');
+    },
+    [lang]
+  );
 
   const handleSelectTab = useCallback((tab: TabType) => {
     if (tab !== 'feedback') {
@@ -222,7 +237,7 @@ export default function App() {
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-4 focus:py-2 focus:rounded-full focus:bg-k-ink focus:text-white focus:text-xs focus:font-bold focus:shadow-lg"
       >
-        ข้ามไปยังเนื้อหาหลัก
+        {t('ข้ามไปยังเนื้อหาหลัก', 'Skip to main content')}
       </a>
 
       {/* Airy Floating Header (Hidden on private card-only Feedback page) */}
@@ -279,10 +294,13 @@ export default function App() {
                 </div>
                 <div className="space-y-2">
                   <h2 className="text-lg sm:text-xl font-extrabold text-k-ink">
-                    ยังไม่มีการ์ดสรุปผลในรอบนี้
+                    {t('ยังไม่มีการ์ดสรุปผลในรอบนี้', 'No Summary Card Yet')}
                   </h2>
                   <p className="text-xs sm:text-sm text-k-slate leading-relaxed">
-                    เพื่อความเป็นส่วนตัวสูงสุด คะแนนประเมินจะไม่ถูกเก็บไว้บนเซิร์ฟเวอร์ คุณสามารถเริ่มคัดกรองมาตรฐาน (2Q → 9Q → 8Q → ST-5) เพื่อสร้างการ์ดสรุปผลใบใหม่ได้ทันทีครับ
+                    {t(
+                      'เพื่อความเป็นส่วนตัวสูงสุด คะแนนประเมินจะไม่ถูกเชื่อมโยงกับตัวตนของคุณ คุณสามารถเริ่มคัดกรองมาตรฐาน (2Q → 9Q → 8Q → ST-5) เพื่อสร้างการ์ดสรุปผลใบใหม่ได้ทันทีครับ',
+                      'For maximum privacy, your personal identity is never stored with your screening. Start the standard check-up (2Q → 9Q → 8Q → ST-5) to generate a new Summary Card anytime.'
+                    )}
                   </p>
                 </div>
                 <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-1">
@@ -292,7 +310,8 @@ export default function App() {
                     onClick={() => handleStartAssessment()}
                     className="w-full sm:w-auto"
                   >
-                    <Sparkles className="w-4 h-4" /> เริ่มคัดกรองมาตรฐาน (2Q → 9Q → 8Q → ST-5)
+                    <Sparkles className="w-4 h-4" />{' '}
+                    {t('เริ่มคัดกรองมาตรฐาน (2Q → 9Q → 8Q → ST-5)', 'Start Standard Check-up (2Q → 9Q → 8Q → ST-5)')}
                   </Button>
                   <Button
                     variant="subtle"
@@ -300,7 +319,7 @@ export default function App() {
                     onClick={() => handleSelectTab('home')}
                     className="w-full sm:w-auto"
                   >
-                    <ArrowLeft className="w-4 h-4" /> กลับหน้าแรก
+                    <ArrowLeft className="w-4 h-4" /> {t('กลับหน้าแรก', 'Back to Home')}
                   </Button>
                 </div>
               </div>
@@ -361,7 +380,7 @@ export default function App() {
                 NMU<span className="text-k-mint">-Smile</span>
               </span>
               <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-k-mint-soft text-k-mint-deep">
-                ไม่ระบุตัวตน 100%
+                {t('ไม่ระบุตัวตน 100%', '100% Anonymous')}
               </span>
             </div>
             <p className="text-xs text-k-slate flex items-start gap-1.5 leading-relaxed">
@@ -372,12 +391,20 @@ export default function App() {
                 rel="noopener noreferrer"
                 className="hover:text-k-blue hover:underline transition-colors"
               >
-                ศูนย์ศุภร ชั้น B3 อาคารทีปังกรรัศมีโชติ มหาวิทยาลัยนวมินทราธิราช
+                {t(
+                  'ศูนย์ศุภร ชั้น B3 อาคารทีปังกรรัศมีโชติ มหาวิทยาลัยนวมินทราธิราช',
+                  'Suphorn Center, Floor B3, Dipangkorn Rasmijoti Bldg., Navamindradhiraj University'
+                )}
               </a>
             </p>
             <p className="text-[11px] text-k-muted flex items-center gap-1.5">
               <ShieldCheck className="w-3.5 h-3.5 text-k-mint-deep shrink-0" />
-              <span>คำนวณผลบนอุปกรณ์ผู้ใช้เท่านั้น เป็นไปตามมาตรฐาน พ.ร.บ. PDPA</span>
+              <span>
+                {t(
+                  'ไม่ระบุตัวตนตามมาตรฐาน พ.ร.บ. คุ้มครองข้อมูลส่วนบุคคล (PDPA)',
+                  'Privacy-first anonymous wellness screening · Compliant with Thailand PDPA'
+                )}
+              </span>
             </p>
           </div>
 
@@ -386,21 +413,22 @@ export default function App() {
               href="tel:1323"
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-k-coral text-white text-xs font-bold hover:bg-k-coral-deep transition-colors shadow-sm"
             >
-              <Phone className="w-3.5 h-3.5" /> สายด่วนสุขภาพจิต 1323 (24 ชม.)
+              <Phone className="w-3.5 h-3.5" />{' '}
+              {t('สายด่วนสุขภาพจิต 1323 (24 ชม.)', 'Mental Health Hotline 1323 (24/7)')}
             </a>
             <button
               type="button"
               onClick={() => handleSelectTab('faq')}
               className="px-3.5 py-2 rounded-full bg-white border border-k-border text-xs font-bold text-k-ink hover:bg-gray-100 transition-colors"
             >
-              สิทธิและความลับ
+              {t('สิทธิและความลับ', 'Privacy & Rights')}
             </button>
             <button
               type="button"
               onClick={() => handleSelectTab('admin')}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white border border-k-border text-xs font-semibold text-k-muted hover:text-k-ink hover:border-k-ink/30 transition-colors"
             >
-              <Lock className="w-3.5 h-3.5" /> สำหรับเจ้าหน้าที่
+              <Lock className="w-3.5 h-3.5" /> {t('สำหรับเจ้าหน้าที่', 'Staff Portal')}
             </button>
           </div>
         </div>

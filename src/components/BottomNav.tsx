@@ -1,4 +1,5 @@
 import { Home, ClipboardCheck, Wind, Calendar, HelpCircle } from 'lucide-react';
+import { useLanguage } from '../contexts/LanguageContext';
 
 export type TabType = 'home' | 'assessment' | 'relief' | 'summary' | 'booking' | 'faq' | 'admin' | 'feedback';
 
@@ -8,17 +9,18 @@ interface BottomNavProps {
 }
 
 export function BottomNav({ currentTab, onSelectTab }: BottomNavProps) {
+  const { t } = useLanguage();
   const tabs: { id: TabType; label: string; icon: typeof Home; featured?: boolean }[] = [
-    { id: 'home', label: 'หน้าแรก', icon: Home },
-    { id: 'relief', label: 'มุมพักใจ', icon: Wind },
-    { id: 'assessment', label: 'ตรวจใจ', icon: ClipboardCheck, featured: true },
-    { id: 'booking', label: 'นัดหมาย', icon: Calendar },
-    { id: 'faq', label: 'คำถาม', icon: HelpCircle },
+    { id: 'home', label: t('หน้าแรก', 'Home'), icon: Home },
+    { id: 'relief', label: t('มุมพักใจ', 'Calm'), icon: Wind },
+    { id: 'assessment', label: t('ตรวจใจ', 'Check'), icon: ClipboardCheck, featured: true },
+    { id: 'booking', label: t('นัดหมาย', 'Book'), icon: Calendar },
+    { id: 'faq', label: t('คำถาม', 'FAQ'), icon: HelpCircle },
   ];
 
   return (
     <nav
-      aria-label="แถบนำทางมือถือ"
+      aria-label={t('แถบนำทางมือถือ', 'Mobile navigation')}
       className="lg:hidden fixed bottom-0 left-0 right-0 z-40 flex justify-center px-3 pt-1 pb-safe pointer-events-none"
     >
       <div className="max-w-md w-full bg-white/95 backdrop-blur-md rounded-full border border-black/[0.08] shadow-nav-mobile px-2 py-1.5 flex items-center justify-between pointer-events-auto">

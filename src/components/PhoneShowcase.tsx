@@ -20,6 +20,45 @@ import {
 } from 'lucide-react';
 import { Mascot, MascotColor } from './Mascot';
 import { IPhoneMockup } from './IPhoneMockup';
+import { useLanguage } from '../contexts/LanguageContext';
+
+const CHAPTER_EN_MAP: Record<
+  string,
+  {
+    badge: string;
+    titleLine1: string;
+    titleLine2: string;
+    description: string;
+    ctaLabel: string;
+    secondaryCtaLabel?: string;
+  }
+> = {
+  'ch-line': {
+    badge: 'STEP 01',
+    titleLine1: 'Easy Access',
+    titleLine2: 'Right from LINE OA',
+    description:
+      'No extra app downloads or real-name signups required. Just open the NMU-Smile LINE OA Rich Menu to enter your safe wellness space immediately.',
+    ctaLabel: 'Start Standard Check-up',
+  },
+  'ch-screen': {
+    badge: 'STEP 02',
+    titleLine1: 'Clinical Screening',
+    titleLine2: '2Q → 9Q → 8Q → ST-5',
+    description:
+      'Starts with 2 simple 2Q items, skips straight to ST-5 stress check when normal, or guides smoothly to 9Q/8Q with instant Safety Triggers and a single PNG Summary Card.',
+    ctaLabel: 'Start Standard Check-up',
+    secondaryCtaLabel: 'Calm Corner',
+  },
+  'ch-booking': {
+    badge: 'STEP 03',
+    titleLine1: 'Book Suphorn Center',
+    titleLine2: 'Private & Simple',
+    description:
+      'Open Monday / Tuesday / Wednesday only (09:00–12:00 & 13:00–15:00) at Suphorn Center, Floor B3, Dipangkorn Rasmijoti Bldg.',
+    ctaLabel: 'Go to Booking',
+  },
+};
 
 interface PhoneShowcaseProps {
   onStartAssessment: () => void;
@@ -601,6 +640,7 @@ export function PhoneShowcase({
   onOpenRelief,
   onOpenBooking,
 }: PhoneShowcaseProps) {
+  const { isEn } = useLanguage();
   const sectionRefs = useRef<(HTMLElement | null)[]>([]);
 
   // Active Desktop chapter/step synchronized with real physical scroll across the 3 stacked sections
@@ -761,17 +801,17 @@ export function PhoneShowcase({
                       }`}
                     >
                       <span className="inline-block px-4 py-1.5 rounded-xl bg-k-ink text-white text-xs font-extrabold tracking-wide shadow-md">
-                        {ch.badge}
+                        {isEn && CHAPTER_EN_MAP[ch.id] ? CHAPTER_EN_MAP[ch.id].badge : ch.badge}
                       </span>
 
                       <h2 className="text-3xl xl:text-[40px] font-extrabold leading-[1.18] tracking-tight">
-                        {ch.titleLine1}
+                        {isEn && CHAPTER_EN_MAP[ch.id] ? CHAPTER_EN_MAP[ch.id].titleLine1 : ch.titleLine1}
                         <br />
-                        {ch.titleLine2}
+                        {isEn && CHAPTER_EN_MAP[ch.id] ? CHAPTER_EN_MAP[ch.id].titleLine2 : ch.titleLine2}
                       </h2>
 
                       <p className="text-sm xl:text-[15px] text-white/95 leading-relaxed font-medium">
-                        {ch.description}
+                        {isEn && CHAPTER_EN_MAP[ch.id] ? CHAPTER_EN_MAP[ch.id].description : ch.description}
                       </p>
 
                       <div className="pt-1 flex flex-wrap items-center gap-2.5">
@@ -781,7 +821,9 @@ export function PhoneShowcase({
                           className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-white text-k-ink text-sm font-extrabold hover:bg-k-surface transition-all shadow-card-clean active:scale-95"
                         >
                           {cIdx === 1 && <Sparkles className="w-4 h-4 text-k-coral shrink-0" />}
-                          <span>{ch.ctaLabel}</span>
+                          <span>
+                            {isEn && CHAPTER_EN_MAP[ch.id] ? CHAPTER_EN_MAP[ch.id].ctaLabel : ch.ctaLabel}
+                          </span>
                           {cIdx !== 1 && (
                             <ArrowRight className={`w-4 h-4 shrink-0 ${ch.accentText}`} />
                           )}
@@ -793,7 +835,11 @@ export function PhoneShowcase({
                             onClick={onOpenRelief}
                             className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-white/20 text-white text-sm font-bold hover:bg-white/30 transition-all border border-white/35"
                           >
-                            <span>{ch.secondaryCtaLabel}</span>
+                            <span>
+                              {isEn && CHAPTER_EN_MAP[ch.id]?.secondaryCtaLabel
+                                ? CHAPTER_EN_MAP[ch.id].secondaryCtaLabel
+                                : ch.secondaryCtaLabel}
+                            </span>
                           </button>
                         )}
                       </div>
@@ -897,15 +943,15 @@ export function PhoneShowcase({
                 <div className="flex items-start justify-between gap-3 text-white">
                   <div className="space-y-2.5 flex-1 min-w-0">
                     <span className="inline-block px-3 py-1 rounded-lg bg-k-ink text-white text-[11px] font-extrabold shadow-sm">
-                      {ch.badge}
+                      {isEn && CHAPTER_EN_MAP[ch.id] ? CHAPTER_EN_MAP[ch.id].badge : ch.badge}
                     </span>
                     <h2 className="text-2xl sm:text-3xl font-extrabold leading-tight">
-                      {ch.titleLine1}
+                      {isEn && CHAPTER_EN_MAP[ch.id] ? CHAPTER_EN_MAP[ch.id].titleLine1 : ch.titleLine1}
                       <br />
-                      {ch.titleLine2}
+                      {isEn && CHAPTER_EN_MAP[ch.id] ? CHAPTER_EN_MAP[ch.id].titleLine2 : ch.titleLine2}
                     </h2>
                     <p className="text-xs sm:text-sm text-white/95 leading-relaxed font-medium">
-                      {ch.description}
+                      {isEn && CHAPTER_EN_MAP[ch.id] ? CHAPTER_EN_MAP[ch.id].description : ch.description}
                     </p>
                   </div>
 

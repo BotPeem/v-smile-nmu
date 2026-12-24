@@ -6,7 +6,7 @@ import {
   resolvePublicBaseUrl,
 } from '../_lib/lineClient.js';
 import { buildBookingConfirmFlex } from '../_lib/lineFlex.js';
-import { getFullSlotsForDate } from '../_lib/slotQuota.js';
+import { getClosedDateReason, getFullSlotsForDate } from '../_lib/slotQuota.js';
 
 interface CreateBookingBody {
   channel?: 'onsite' | 'online';
@@ -79,6 +79,20 @@ export async function POST(request: Request): Promise<Response> {
     }
 
     const supabase = getSupabaseAdmin();
+
+    // Enforce Admin closed-date / public holiday calendar
+    const closedReason = await getClosedDateReason(supabase, appointmentDateIso);
+    if (closedReason) {
+      metric('booking.created', 1, { outcome: 'closed_date' });
+      return Response.json(
+        {
+          ok: false,
+          code: 'CLOSED_DATE',
+          error: `วันที่เลือกศูนย์ศุภรปิดให้บริการ (${closedReason}) กรุณาเลือกวันอื่นครับ`,
+        },
+        { status: 400 }
+      );
+    }
 
     // Enforce dynamic hidden slot quota (default 2/hr + per-date/per-slot Admin overrides)
     const fullSlots = await getFullSlotsForDate(

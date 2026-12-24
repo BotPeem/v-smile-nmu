@@ -88,6 +88,23 @@ export const POST = handleSchedule(async (metadata) => {
       metric('line.reminder.failed_count', failedCount);
     }
 
+    // PDPA auto-cleanup: prune LINE AI chat history older than 14 days
+    try {
+      const cutoffIso = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString();
+      const { error: pruneErr } = await supabase
+        .from('chat_messages')
+        .delete()
+        .lt('created_at', cutoffIso);
+      if (pruneErr) {
+        console.warn('[daily-reminder] chat_messages PDPA cleanup skipped:', pruneErr.message);
+        metric('line.chat_cleanup', 1, { outcome: 'skipped' });
+      } else {
+        metric('line.chat_cleanup', 1, { outcome: 'success' });
+      }
+    } catch {
+      metric('line.chat_cleanup', 1, { outcome: 'skipped' });
+    }
+
     console.log(
       `[daily-reminder] Completed for ${todayIso}: targets=${targets.length}, sent=${sentCount}, failed=${failedCount}`
     );

@@ -1218,3 +1218,163 @@ export function buildCompactStatusFlex(options: {
     },
   };
 }
+
+/**
+ * =========================================================================
+ * CRISIS EMERGENCY SAFETY CARD (Layer 1 Guardrail — Zero AI Latency)
+ * Triggered immediately when incoming text matches self-harm / crisis signals.
+ * =========================================================================
+ */
+export function buildCrisisEmergencyFlex(
+  assetBaseUrl: string,
+  liffBaseUrl: string
+): LineMessagePayload {
+  return {
+    type: 'flex',
+    altText: 'NMU-Smile: คุณไม่ได้อยู่คนเดียว ติดต่อสายด่วนสุขภาพจิต 1323 หรือศูนย์ศุภรได้ทันทีครับ',
+    contents: {
+      type: 'bubble',
+      size: 'mega',
+      hero: {
+        type: 'image',
+        url: `${assetBaseUrl}/images/line/card-reply-cancelled.jpg`,
+        size: 'full',
+        aspectRatio: '16:9',
+        aspectMode: 'cover',
+        backgroundColor: '#FFF0F3',
+      },
+      body: {
+        type: 'box',
+        layout: 'vertical',
+        backgroundColor: '#FFFFFF',
+        paddingAll: '18px',
+        spacing: 'md',
+        contents: [
+          {
+            type: 'box',
+            layout: 'horizontal',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            contents: [
+              {
+                type: 'box',
+                layout: 'vertical',
+                backgroundColor: '#FFE8EE',
+                cornerRadius: '20px',
+                paddingStart: '12px',
+                paddingEnd: '12px',
+                paddingTop: '4px',
+                paddingBottom: '4px',
+                flex: 0,
+                contents: [
+                  {
+                    type: 'text',
+                    text: 'ช่องทางช่วยเหลือเร่งด่วน',
+                    size: 'xxs',
+                    weight: 'bold',
+                    color: '#D94662',
+                  },
+                ],
+              },
+              {
+                type: 'text',
+                text: 'NMU-Smile',
+                size: 'xs',
+                weight: 'bold',
+                color: '#1EC98F',
+                align: 'end',
+              },
+            ],
+          },
+          {
+            type: 'text',
+            text: 'คุณไม่ได้อยู่คนเดียวนะครับ ให้ผู้เชี่ยวชาญช่วยรับฟังตอนนี้เลยนะ',
+            weight: 'bold',
+            size: 'md',
+            color: '#1E1E22',
+            wrap: true,
+          },
+          {
+            type: 'text',
+            text: 'หากตอนนี้ใจกำลังหนักมาก ๆ หรือรู้สึกไม่ปลอดภัย คุณสามารถกดปุ่มด้านล่างเพื่อโทรคุยกับผู้เชี่ยวชาญได้ทันที ข้อมูลทุกอย่างเป็นความลับครับ',
+            size: 'xs',
+            color: '#5A6170',
+            wrap: true,
+          },
+          {
+            type: 'box',
+            layout: 'vertical',
+            backgroundColor: '#FFF5F7',
+            cornerRadius: '16px',
+            paddingAll: '14px',
+            spacing: 'sm',
+            borderWidth: '1px',
+            borderColor: '#FFD6DF',
+            contents: [
+              buildInfoRow('สายด่วน 24 ชม.', '1323 (กรมสุขภาพจิต ฟรี)', '#D94662'),
+              buildInfoRow('ศูนย์ศุภร (ม.นวมินทราธิราช)', CLINIC_HOTLINE_DISPLAY, '#2B5CE6'),
+              buildInfoRow('สถานที่', CLINIC_LOCATION_SHORT, '#4A5568'),
+              buildInfoRow('เวลาทำการ', 'จ. / อ. / พ. (09.00–12.00, 13.00–15.00)', '#4A5568'),
+            ],
+          },
+        ],
+      },
+      footer: {
+        type: 'box',
+        layout: 'vertical',
+        backgroundColor: '#FFFFFF',
+        paddingStart: '18px',
+        paddingEnd: '18px',
+        paddingBottom: '18px',
+        paddingTop: '4px',
+        spacing: 'sm',
+        contents: [
+          {
+            type: 'button',
+            style: 'primary',
+            color: '#E54868',
+            height: 'sm',
+            action: {
+              type: 'uri',
+              label: 'โทรสายด่วนสุขภาพจิต 1323 (ฟรี 24 ชม.)',
+              uri: 'tel:1323',
+            },
+          },
+          {
+            type: 'button',
+            style: 'primary',
+            color: '#3D7EFF',
+            height: 'sm',
+            action: {
+              type: 'uri',
+              label: 'โทรศูนย์ศุภร 063-946-7477',
+              uri: 'tel:0639467477',
+            },
+          },
+          {
+            type: 'button',
+            style: 'secondary',
+            color: '#FAF3E3',
+            height: 'sm',
+            action: {
+              type: 'uri',
+              label: 'โทรศูนย์ศุภร (เบอร์สำรอง) 063-946-7988',
+              uri: 'tel:0639467988',
+            },
+          },
+          {
+            type: 'button',
+            style: 'secondary',
+            color: '#E6FAF3',
+            height: 'sm',
+            action: {
+              type: 'uri',
+              label: 'นัดหมายเข้าพบนักจิตวิทยา ศูนย์ศุภร',
+              uri: `${liffBaseUrl}?tab=booking`,
+            },
+          },
+        ],
+      },
+    },
+  };
+}

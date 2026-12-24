@@ -132,7 +132,31 @@ export async function getActiveSlotCounts(
 }
 
 /**
+ * Checks whether a date (YYYY-MM-DD) has been marked as a closed holiday / non-service day by staff.
+ * Gracefully returns null if the `closed_dates` table does not exist yet.
+ */
+export async function getClosedDateReason(
+  supabase: SupabaseClient,
+  dateIso?: string | null
+): Promise<string | null> {
+  if (!dateIso) return null;
+  try {
+    const { data, error } = await supabase
+      .from('closed_dates')
+      .select('reason')
+      .eq('date_iso', dateIso)
+      .maybeSingle();
+
+    if (error || !data) return null;
+    return String(data.reason || 'วันหยุดทำการ').trim() || 'วันหยุดทำการ';
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Returns ONLY the list of full (unavailable) time slots without revealing exact quota numbers to clients.
+ * If the date is marked closed in `closed_dates`, all standard slots are marked unavailable.
  */
 export async function getFullSlotsForDate(
   supabase: SupabaseClient,
@@ -141,6 +165,11 @@ export async function getFullSlotsForDate(
   channel = 'onsite',
   excludeBookingId?: string
 ): Promise<string[]> {
+  const closedReason = await getClosedDateReason(supabase, appointmentDateIso);
+  if (closedReason) {
+    return [...STANDARD_SERVICE_SLOTS];
+  }
+
   const [{ defaultCapacity, capacityBySlot }, counts] = await Promise.all([
     getEffectiveSlotCapacityMap(supabase, appointmentDateIso),
     getActiveSlotCounts(supabase, appointmentDate, appointmentDateIso, channel, excludeBookingId),

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Mascot } from '../components/Mascot';
 import { Button } from '../components/Button';
+import { useLanguage } from '../contexts/LanguageContext';
 import {
   ShieldCheck,
   Lock,
@@ -35,6 +36,7 @@ export function FeedbackScreen({
   isPreviewAccess = false,
   onBackToHome,
 }: FeedbackScreenProps) {
+  const { t } = useLanguage();
   const [verifying, setVerifying] = useState(true);
   const [isAuthorized, setIsAuthorized] = useState(false);
   const [category, setCategory] = useState<FeedbackCategory>('general');
@@ -229,10 +231,14 @@ export function FeedbackScreen({
             <EyeOff className="w-3 h-3 text-k-mint" /> ไม่ระบุตัวตน 100% • ศูนย์ศุภร NMU
           </span>
           <h1 className="text-lg sm:text-xl font-extrabold flex items-center gap-2 leading-tight">
-            <MessageSquareHeart className="w-5 h-5 shrink-0" /> กล่องรับฟังข้อเสนอแนะ
+            <MessageSquareHeart className="w-5 h-5 shrink-0" />{' '}
+            {t('กล่องรับฟังข้อเสนอแนะ', 'Anonymous Feedback Box')}
           </h1>
           <p className="text-xs text-white/95 font-medium">
-            บอกเล่าสิ่งที่ประทับใจหรือสิ่งที่อยากให้ศูนย์ศุภรพัฒนาเพิ่มเติมได้อย่างสบายใจ
+            {t(
+              'บอกเล่าสิ่งที่ประทับใจหรือสิ่งที่อยากให้ศูนย์ศุภรพัฒนาเพิ่มเติมได้อย่างสบายใจ',
+              'Share what you appreciated or how Suphorn Center can improve — completely anonymously.'
+            )}
           </p>
         </div>
         <div className="hidden sm:block shrink-0">

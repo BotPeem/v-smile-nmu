@@ -3,8 +3,16 @@ import { Mascot } from '../components/Mascot';
 import { Button } from '../components/Button';
 import { ThemeSelect, ThemeSelectOption } from '../components/ThemeSelect';
 import { ThaiFlagCircle, EnglishDualFlagCircles } from '../components/FlagIcons';
+import {
+  ThaiCalendarModal,
+  ServiceDayOption,
+  formatThaiDateOption,
+  toIsoKey,
+} from '../components/ThaiCalendar';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { initLineLiff, triggerLiffLogin, LiffContextState } from '../lib/liff';
+import { trackQrConversion } from '../lib/qrAttribution';
+import { useLanguage } from '../contexts/LanguageContext';
 import { AssessmentResult } from '../types/assessment';
 import { DIMENSIONS_INFO } from '../data/assessments';
 import {
@@ -34,6 +42,7 @@ import {
   Calendar,
   CalendarDays,
   CalendarCheck,
+  CalendarOff,
   User,
   Clock,
   Loader2,
@@ -45,9 +54,6 @@ import {
   RotateCcw,
   Sun,
   CloudSun,
-  ChevronLeft,
-  ChevronRight,
-  X,
   GraduationCap,
   Briefcase,
   Globe,
@@ -62,14 +68,6 @@ interface BookingScreenProps {
   onBack?: () => void;
   isHighRisk?: boolean;
   lastResult?: AssessmentResult | null;
-}
-
-interface ServiceDayOption {
-  value: string;
-  dayShort: string;
-  dateNum: string;
-  monthShort: string;
-  isoKey: string;
 }
 
 type LanguageChoice = 'th' | 'en';
@@ -107,305 +105,28 @@ interface RescheduleBookingSummary {
   status: string;
 }
 
-const THAI_DAYS = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
-const THAI_MONTHS_SHORT = [
-  'ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.',
-  'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.',
-];
-const THAI_MONTHS_FULL = [
-  'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
-  'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม',
-];
-
-function toIsoKey(d: Date): string {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
-}
-
-function formatThaiDateOption(d: Date): ServiceDayOption {
-  const nowYear = new Date().getFullYear();
-  const dayShort = THAI_DAYS[d.getDay()];
-  const dateNum = String(d.getDate());
-  const monthShort = THAI_MONTHS_SHORT[d.getMonth()];
-  const beShort = String((d.getFullYear() + 543) % 100);
-  const value =
-    d.getFullYear() === nowYear
-      ? `${dayShort} ${dateNum} ${monthShort}`
-      : `${dayShort} ${dateNum} ${monthShort} ${beShort}`;
-  return {
-    value,
-    dayShort,
-    dateNum,
-    monthShort,
-    isoKey: toIsoKey(d),
-  };
-}
-
 /**
- * Generates the next N available service days: Monday, Tuesday, Wednesday ONLY.
+ * Generates the next N available service days: Monday, Tuesday, Wednesday ONLY,
+ * automatically skipping staff-configured public holidays / closed dates.
  */
-function getUpcomingServiceDays(count = 3): ServiceDayOption[] {
+function getUpcomingServiceDays(
+  count = 3,
+  closedDatesMap: Record<string, string> = {}
+): ServiceDayOption[] {
   const result: ServiceDayOption[] = [];
   const d = new Date();
   d.setHours(0, 0, 0, 0);
   d.setDate(d.getDate() + 1);
-  while (result.length < count) {
-    if (isServiceDayDate(d)) {
+  let safety = 0;
+  while (result.length < count && safety < 180) {
+    safety += 1;
+    const iso = toIsoKey(d);
+    if (isServiceDayDate(d) && !closedDatesMap[iso]) {
       result.push(formatThaiDateOption(new Date(d)));
     }
     d.setDate(d.getDate() + 1);
   }
   return result;
-}
-
-// =========================================================================
-// Thai Buddhist Era (พ.ศ.) Interactive Calendar Modal (Mon / Tue / Wed ONLY)
-// =========================================================================
-interface ThaiCalendarModalProps {
-  isOpen: boolean;
-  selectedIso: string | null;
-  onSelectDate: (date: Date) => void;
-  onClose: () => void;
-}
-
-function ThaiCalendarModal({
-  isOpen,
-  selectedIso,
-  onSelectDate,
-  onClose,
-}: ThaiCalendarModalProps) {
-  const tomorrow = useMemo(() => {
-    const t = new Date();
-    t.setHours(0, 0, 0, 0);
-    t.setDate(t.getDate() + 1);
-    return t;
-  }, []);
-
-  const currentCeYear = tomorrow.getFullYear();
-  const yearOptions = useMemo(
-    () => [currentCeYear, currentCeYear + 1, currentCeYear + 2],
-    [currentCeYear]
-  );
-
-  const monthSelectOptions: ThemeSelectOption[] = useMemo(
-    () => THAI_MONTHS_FULL.map((mName, idx) => ({ value: String(idx), label: mName })),
-    []
-  );
-
-  const yearSelectOptions: ThemeSelectOption[] = useMemo(
-    () => yearOptions.map((ceY) => ({ value: String(ceY), label: `พ.ศ. ${ceY + 543}` })),
-    [yearOptions]
-  );
-
-  const [viewYear, setViewYear] = useState(tomorrow.getFullYear());
-  const [viewMonth, setViewMonth] = useState(tomorrow.getMonth());
-
-  useEffect(() => {
-    if (!isOpen) return;
-    if (selectedIso) {
-      const [y, m] = selectedIso.split('-').map(Number);
-      if (y && m) {
-        setViewYear(y);
-        setViewMonth(m - 1);
-      }
-    }
-  }, [isOpen, selectedIso]);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, onClose]);
-
-  if (!isOpen) return null;
-
-  const firstDayOfMonth = new Date(viewYear, viewMonth, 1).getDay();
-  const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
-  const cells: (Date | null)[] = [];
-  for (let i = 0; i < firstDayOfMonth; i++) cells.push(null);
-  for (let day = 1; day <= daysInMonth; day++) {
-    cells.push(new Date(viewYear, viewMonth, day));
-  }
-
-  const minYear = yearOptions[0];
-  const maxYear = yearOptions[yearOptions.length - 1];
-  const canGoPrev = viewYear > minYear || (viewYear === minYear && viewMonth > tomorrow.getMonth());
-  const canGoNext = viewYear < maxYear || (viewYear === maxYear && viewMonth < 11);
-
-  const handlePrevMonth = () => {
-    if (!canGoPrev) return;
-    if (viewMonth === 0) {
-      setViewYear((y) => y - 1);
-      setViewMonth(11);
-    } else {
-      setViewMonth((m) => m - 1);
-    }
-  };
-
-  const handleNextMonth = () => {
-    if (!canGoNext) return;
-    if (viewMonth === 11) {
-      setViewYear((y) => y + 1);
-      setViewMonth(0);
-    } else {
-      setViewMonth((m) => m + 1);
-    }
-  };
-
-  const todayIso = toIsoKey(new Date());
-
-  return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="thai-calendar-title"
-      className="fixed inset-0 z-[60] !mt-0 bg-k-ink/60 backdrop-blur-md flex items-center justify-center p-4"
-      onClick={onClose}
-    >
-      <div
-        className="bg-white rounded-squircle-lg max-w-sm w-full p-5 sm:p-6 shadow-2xl border-2 border-k-border space-y-4"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Modal Header */}
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <span className="w-8 h-8 rounded-xl bg-k-blue-soft text-k-blue-deep flex items-center justify-center">
-              <CalendarDays className="w-4 h-4" />
-            </span>
-            <div>
-              <h3 id="thai-calendar-title" className="text-sm font-extrabold text-k-ink">
-                กำหนดวันที่นัดหมาย
-              </h3>
-              <p className="text-[11px] text-k-muted font-medium">
-                เลือกได้เฉพาะวันจันทร์ / อังคาร / พุธ (พ.ศ.)
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="ปิดปฏิทิน"
-            className="w-8 h-8 rounded-full bg-k-surface hover:bg-[#E9DFC9] flex items-center justify-center text-k-ink transition-colors"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
-        {/* Theme-Matched Month & Buddhist Year (พ.ศ.) Dropdown Controls */}
-        <div className="flex items-center justify-between gap-1.5 bg-k-cream p-2 rounded-2xl border border-k-border">
-          <button
-            type="button"
-            onClick={handlePrevMonth}
-            disabled={!canGoPrev}
-            aria-label="เดือนก่อนหน้า"
-            className="w-8 h-8 rounded-xl bg-white border border-k-border flex items-center justify-center text-k-ink hover:border-k-ink/40 disabled:opacity-35 disabled:pointer-events-none transition-all shrink-0"
-          >
-            <ChevronLeft className="w-4 h-4" />
-          </button>
-
-          <div className="flex items-center gap-1.5 flex-1 min-w-0">
-            <ThemeSelect
-              ariaLabel="เลือกเดือน"
-              compact
-              value={String(viewMonth)}
-              options={monthSelectOptions}
-              onChange={(v) => setViewMonth(Number(v))}
-              className="flex-1 min-w-0"
-            />
-            <ThemeSelect
-              ariaLabel="เลือกปี พ.ศ."
-              compact
-              value={String(viewYear)}
-              options={yearSelectOptions}
-              onChange={(v) => setViewYear(Number(v))}
-              className="w-[108px] shrink-0"
-            />
-          </div>
-
-          <button
-            type="button"
-            onClick={handleNextMonth}
-            disabled={!canGoNext}
-            aria-label="เดือนถัดไป"
-            className="w-8 h-8 rounded-xl bg-white border border-k-border flex items-center justify-center text-k-ink hover:border-k-ink/40 disabled:opacity-35 disabled:pointer-events-none transition-all shrink-0"
-          >
-            <ChevronRight className="w-4 h-4" />
-          </button>
-        </div>
-
-        {/* 7-Day Weekday Headers (Highlight Mon / Tue / Wed) */}
-        <div className="grid grid-cols-7 gap-1 text-center">
-          {THAI_DAYS.map((dLabel, idx) => {
-            const isOpenDay = idx === 1 || idx === 2 || idx === 3;
-            return (
-              <span
-                key={dLabel}
-                className={`text-[11px] font-extrabold py-1 rounded-lg ${
-                  isOpenDay
-                    ? 'text-k-mint-deep bg-k-mint-soft/75'
-                    : 'text-k-muted/55'
-                }`}
-              >
-                {dLabel}
-              </span>
-            );
-          })}
-        </div>
-
-        {/* Calendar Day Cells (Mon / Tue / Wed enabled only) */}
-        <div className="grid grid-cols-7 gap-1">
-          {cells.map((cellDate, idx) => {
-            if (!cellDate) {
-              return <div key={`empty-${idx}`} className="h-9" />;
-            }
-
-            const iso = toIsoKey(cellDate);
-            const isOpenServiceDay = isServiceDayDate(cellDate);
-            const isPastOrToday = cellDate.getTime() < tomorrow.getTime();
-            const isDisabled = !isOpenServiceDay || isPastOrToday;
-            const isSelected = selectedIso === iso;
-            const isToday = iso === todayIso;
-
-            return (
-              <button
-                key={iso}
-                type="button"
-                disabled={isDisabled}
-                onClick={() => {
-                  onSelectDate(cellDate);
-                  onClose();
-                }}
-                aria-label={`วันที่ ${cellDate.getDate()} ${THAI_MONTHS_FULL[cellDate.getMonth()]} พ.ศ. ${cellDate.getFullYear() + 543}`}
-                className={`h-9 rounded-xl text-xs font-bold flex items-center justify-center transition-all ${
-                  isSelected
-                    ? 'bg-k-ink text-white shadow-sm font-extrabold'
-                    : isDisabled
-                      ? 'text-gray-300 cursor-not-allowed'
-                      : isToday
-                        ? 'bg-k-blue-soft text-k-blue-deep ring-1 ring-k-blue'
-                        : 'text-k-ink bg-k-cream/65 hover:bg-k-mint-soft hover:text-k-mint-deep active:scale-95'
-                }`}
-              >
-                {cellDate.getDate()}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Footnote */}
-        <p className="text-[11px] text-k-muted text-center pt-2 border-t border-k-border leading-relaxed">
-          ศูนย์ศุภรเปิดให้บริการเฉพาะวัน<strong>{CLINIC_SERVICE_DAYS_LABEL}</strong>
-          <br />
-          เวลา {CLINIC_SERVICE_HOURS_LABEL} (เว้นวันหยุดราชการ)
-        </p>
-      </div>
-    </div>
-  );
 }
 
 // =========================================================================
@@ -416,15 +137,58 @@ export function BookingScreen({
   isHighRisk = false,
   lastResult = null,
 }: BookingScreenProps) {
-  const quickDates = useMemo(() => getUpcomingServiceDays(3), []);
+  const { isEn, t } = useLanguage();
+  const [closedDatesMap, setClosedDatesMap] = useState<Record<string, string>>({});
+  const quickDates = useMemo(
+    () => getUpcomingServiceDays(3, closedDatesMap),
+    [closedDatesMap]
+  );
 
   const channel = 'onsite' as const;
-  const [selectedDateObj, setSelectedDateObj] = useState<ServiceDayOption>(quickDates[0]);
+  const [selectedDateObj, setSelectedDateObj] = useState<ServiceDayOption>(() =>
+    getUpcomingServiceDays(1)[0]
+  );
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
 
   const [selectedSlot, setSelectedSlot] = useState(ALL_SERVICE_SLOTS[0]);
   const [bookedSlots, setBookedSlots] = useState<string[]>([]);
+  const [closedReasonForSelected, setClosedReasonForSelected] = useState<string | null>(null);
   const [loadingSlots, setLoadingSlots] = useState(false);
+
+  // Fetch public closed holidays configured by Admin
+  useEffect(() => {
+    let active = true;
+    async function loadClosedDates() {
+      if (!supabase) return;
+      try {
+        const { data, error } = await supabase
+          .from('closed_dates')
+          .select('date_iso, reason');
+        if (!error && Array.isArray(data) && active) {
+          const map: Record<string, string> = {};
+          for (const row of data as { date_iso: string; reason: string }[]) {
+            if (row.date_iso) {
+              map[row.date_iso] = row.reason || 'วันหยุดทำการ';
+            }
+          }
+          setClosedDatesMap(map);
+        }
+      } catch {
+        // Table not created yet -> ignore gracefully
+      }
+    }
+    loadClosedDates();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Auto-shift selected date if it turns out to be a closed holiday
+  useEffect(() => {
+    if (closedDatesMap[selectedDateObj.isoKey] && quickDates.length > 0) {
+      setSelectedDateObj(quickDates[0]);
+    }
+  }, [closedDatesMap, selectedDateObj.isoKey, quickDates]);
 
   // Dynamic affiliations (faculties + toggleable short-course programs managed in Admin)
   const [affiliationRecords, setAffiliationRecords] = useState<AffiliationOptionRecord[]>(
@@ -616,10 +380,12 @@ export function BookingScreen({
     async function fetchFullSlots() {
       setLoadingSlots(true);
       setBookedSlots([]);
+      setClosedReasonForSelected(closedDatesMap[selectedDateObj.isoKey] || null);
       try {
         let fullList: string[] | null = null;
+        let apiClosedReason: string | null = closedDatesMap[selectedDateObj.isoKey] || null;
 
-        // 1. Primary path: Vercel API (/api/bookings/slots) enforces dynamic 2/hr default + overrides
+        // 1. Primary path: Vercel API (/api/bookings/slots) enforces dynamic 2/hr default + overrides + closed holidays
         try {
           const res = await fetch(
             `/api/bookings/slots?date=${encodeURIComponent(selectedDate)}&dateIso=${encodeURIComponent(
@@ -631,6 +397,7 @@ export function BookingScreen({
             const json = await res.json();
             if (json?.ok && Array.isArray(json.fullSlots)) {
               fullList = json.fullSlots as string[];
+              if (json.closedReason) apiClosedReason = String(json.closedReason);
             }
           }
         } catch {
@@ -657,6 +424,13 @@ export function BookingScreen({
           }
         }
 
+        if (active) {
+          setClosedReasonForSelected(apiClosedReason);
+          if (apiClosedReason) {
+            fullList = [...ALL_SERVICE_SLOTS];
+          }
+        }
+
         if (fullList && active) {
           setBookedSlots(fullList);
           setSelectedSlot((prev) => {
@@ -677,7 +451,7 @@ export function BookingScreen({
     return () => {
       active = false;
     };
-  }, [selectedDate, selectedDateObj.isoKey]);
+  }, [selectedDate, selectedDateObj.isoKey, closedDatesMap]);
 
   const phoneDigits = phone.replace(/\D/g, '');
 
@@ -1118,6 +892,9 @@ export function BookingScreen({
         JSON.stringify([localRecord, ...existingLocal])
       );
 
+      // Attribute QR Code conversion if visitor arrived from a physical QR placement
+      void trackQrConversion('booking');
+
       setConfirmedReceipt({
         refCode: finalRefCode,
         date: selectedDate,
@@ -1208,15 +985,17 @@ export function BookingScreen({
               <ArrowLeft className="w-5 h-5 text-white" />
             </button>
           )}
-          <div className="min-w-0">
+              <div className="min-w-0">
             <span className="inline-block px-2.5 py-0.5 rounded-md bg-k-ink text-white text-[10px] font-extrabold mb-1">
-              นัดหมายเข้าพบนักจิตวิทยา (On-site) • ศูนย์ศุภร NMU
+              {t('นัดหมายเข้าพบนักจิตวิทยา (On-site) • ศูนย์ศุภร NMU', 'On-site Counseling Appointment • Suphorn Center NMU')}
             </span>
             <h1 className="text-xl sm:text-2xl font-extrabold flex items-center gap-2">
-              <Calendar className="w-5 h-5 shrink-0" /> นัดหมายศูนย์ศุภร NMU
+              <Calendar className="w-5 h-5 shrink-0" /> {t('นัดหมายศูนย์ศุภร NMU', 'Book Counseling at Suphorn Center')}
             </h1>
             <p className="text-xs text-white/90 font-semibold mt-0.5">
-              เปิดให้บริการเฉพาะวัน{CLINIC_SERVICE_DAYS_LABEL} • {CLINIC_SERVICE_HOURS_LABEL}
+              {isEn
+                ? 'Open Monday / Tuesday / Wednesday only • 09:00–12:00 & 13:00–15:00'
+                : `เปิดให้บริการเฉพาะวัน${CLINIC_SERVICE_DAYS_LABEL} • ${CLINIC_SERVICE_HOURS_LABEL}`}
             </p>
           </div>
         </div>
@@ -1597,8 +1376,35 @@ export function BookingScreen({
                 </div>
               </div>
 
-              {/* Banner when all slots full */}
-              {allSlotsFull && (
+              {/* Banner when selected date is a closed holiday or all slots full */}
+              {closedReasonForSelected ? (
+                <div className="p-4 rounded-2xl bg-k-coral-soft border-2 border-k-coral/45 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-start gap-2.5 text-xs text-k-ink">
+                    <CalendarOff className="w-4 h-4 text-k-coral-deep shrink-0 mt-0.5" />
+                    <div className="space-y-0.5">
+                      <p className="font-extrabold text-k-coral-deep">
+                        {t(
+                          `วันที่ ${selectedDate} ศูนย์ศุภรปิดให้บริการ (${closedReasonForSelected})`,
+                          `${selectedDate} — Suphorn Center is closed (${closedReasonForSelected})`
+                        )}
+                      </p>
+                      <p className="text-[11px] text-k-slate font-medium">
+                        {t(
+                          'กรุณาเลือกวันจันทร์ / อังคาร / พุธ ถัดไปที่เปิดให้บริการครับ',
+                          'Please select another available Monday / Tuesday / Wednesday.'
+                        )}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleSelectNextDate}
+                    className="px-4 py-2 rounded-full bg-k-ink text-white text-xs font-extrabold hover:bg-[#333336] transition-colors shrink-0 self-start sm:self-center"
+                  >
+                    {t('เลือกวันอื่น', 'Choose another day')}
+                  </button>
+                </div>
+              ) : allSlotsFull ? (
                 <div className="p-4 rounded-2xl bg-k-yellow-soft border-2 border-k-yellow/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="flex items-start gap-2.5 text-xs text-k-ink">
                     <AlertCircle className="w-4 h-4 text-k-yellow-deep shrink-0 mt-0.5" />
@@ -1617,7 +1423,7 @@ export function BookingScreen({
                     เลือกวันอื่น
                   </button>
                 </div>
-              )}
+              ) : null}
             </div>
           </section>
 
@@ -2191,10 +1997,13 @@ export function BookingScreen({
         </form>
       </div>
 
-      {/* Thai Buddhist Era (พ.ศ.) Calendar Modal — Mon / Tue / Wed ONLY */}
+      {/* Unified Thai Buddhist Era (พ.ศ.) Calendar Modal — Mon / Tue / Wed ONLY + Holiday Blocking */}
       <ThaiCalendarModal
         isOpen={isCalendarOpen}
         selectedIso={selectedDateObj.isoKey}
+        closedDatesMap={closedDatesMap}
+        disableClosedDates
+        onlyServiceDays
         onSelectDate={(pickedDate) => setSelectedDateObj(formatThaiDateOption(pickedDate))}
         onClose={() => setIsCalendarOpen(false)}
       />

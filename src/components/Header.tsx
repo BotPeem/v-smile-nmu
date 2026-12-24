@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react';
 import { ArrowRight, Calendar } from 'lucide-react';
 import { TabType } from './BottomNav';
+import { useLanguage } from '../contexts/LanguageContext';
+import { ThaiFlagCircle, EnglishDualFlagCircles } from './FlagIcons';
 
 interface HeaderProps {
   currentTab: TabType;
@@ -8,6 +10,7 @@ interface HeaderProps {
 }
 
 export function Header({ currentTab, onSelectTab }: HeaderProps) {
+  const { lang, setLang, t } = useLanguage();
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
@@ -18,13 +21,56 @@ export function Header({ currentTab, onSelectTab }: HeaderProps) {
   }, []);
 
   const textLinks: { id: TabType; label: string }[] = [
-    { id: 'home', label: 'หน้าแรก' },
-    { id: 'relief', label: 'มุมพักใจ' },
-    { id: 'faq', label: 'คำถามที่พบบ่อย' },
+    { id: 'home', label: t('หน้าแรก', 'Home') },
+    { id: 'relief', label: t('มุมพักใจ', 'Calm Corner') },
+    { id: 'faq', label: t('คำถามที่พบบ่อย', 'FAQ') },
   ];
 
   const isAssessmentActive = currentTab === 'assessment' || currentTab === 'summary';
   const isBookingActive = currentTab === 'booking';
+
+  const renderLangToggle = (compact = false) => (
+    <div
+      role="group"
+      aria-label={t('สลับภาษาไทย / อังกฤษ', 'Switch Thai / English language')}
+      className="inline-flex items-center rounded-xl bg-k-surface p-0.5 border border-k-border shrink-0"
+    >
+      <button
+        type="button"
+        onClick={() => setLang('th')}
+        aria-pressed={lang === 'th'}
+        title="ภาษาไทย"
+        className={`inline-flex items-center gap-1 rounded-lg font-extrabold transition-all ${
+          compact ? 'px-1.5 py-1 text-[10px]' : 'px-2 py-1 text-[11px]'
+        } ${
+          lang === 'th'
+            ? 'bg-white text-k-ink shadow-xs'
+            : 'text-k-muted hover:text-k-ink'
+        }`}
+      >
+        <ThaiFlagCircle className={compact ? 'w-3.5 h-3.5' : 'w-4 h-4'} />
+        <span>TH</span>
+      </button>
+      <button
+        type="button"
+        onClick={() => setLang('en')}
+        aria-pressed={lang === 'en'}
+        title="English"
+        className={`inline-flex items-center gap-1 rounded-lg font-extrabold transition-all ${
+          compact ? 'px-1.5 py-1 text-[10px]' : 'px-2 py-1 text-[11px]'
+        } ${
+          lang === 'en'
+            ? 'bg-white text-k-ink shadow-xs'
+            : 'text-k-muted hover:text-k-ink'
+        }`}
+      >
+        <span className={compact ? 'scale-75 -mx-1' : 'scale-90 -mx-0.5'}>
+          <EnglishDualFlagCircles />
+        </span>
+        <span>EN</span>
+      </button>
+    </div>
+  );
 
   return (
     <header className="fixed top-0 left-0 right-0 z-40 pointer-events-none">
@@ -38,7 +84,7 @@ export function Header({ currentTab, onSelectTab }: HeaderProps) {
               ? 'bg-white/95 backdrop-blur-md shadow-pill-nav border border-black/[0.04]'
               : 'bg-transparent border border-transparent hover:bg-white/80'
           }`}
-          aria-label="NMU-Smile หน้าแรก"
+          aria-label={t('NMU-Smile หน้าแรก', 'NMU-Smile Home')}
         >
           <img
             src="/nmu-smile-icon.png"
@@ -50,17 +96,17 @@ export function Header({ currentTab, onSelectTab }: HeaderProps) {
               NMU<span className="text-k-mint">-Smile</span>
             </span>
             <span className="hidden sm:block text-[10px] font-semibold text-k-muted">
-              ศูนย์ศุภร ม.นวมินทราธิราช
+              {t('ศูนย์ศุภร ม.นวมินทราธิราช', 'Suphorn Center · NMU')}
             </span>
           </div>
         </button>
 
         {/* Right (Desktop / Laptop): Kodomamo-style Floating White Pill Navbar */}
         <nav
-          aria-label="เมนูหลัก"
-          className="hidden lg:flex pointer-events-auto items-center gap-1 bg-white rounded-2xl px-3 py-2 shadow-pill-nav border border-black/[0.04]"
+          aria-label={t('เมนูหลัก', 'Main navigation')}
+          className="hidden lg:flex pointer-events-auto items-center gap-1.5 bg-white rounded-2xl px-3 py-2 shadow-pill-nav border border-black/[0.04]"
         >
-          <div className="flex items-center gap-1 pr-2">
+          <div className="flex items-center gap-1 pr-1.5">
             {textLinks.map((link) => {
               const active = currentTab === link.id;
               return (
@@ -84,6 +130,9 @@ export function Header({ currentTab, onSelectTab }: HeaderProps) {
             })}
           </div>
 
+          {/* Language Switcher: Thai / English ONLY */}
+          <div className="pl-1.5 border-l border-k-border">{renderLangToggle(false)}</div>
+
           {/* 2 Prioritized CTA Buttons: Screening FIRST (Prominent), Booking SECOND */}
           <div className="flex items-center gap-2 pl-2 border-l border-k-border">
             <button
@@ -96,7 +145,7 @@ export function Header({ currentTab, onSelectTab }: HeaderProps) {
                   : 'bg-k-ink text-white hover:bg-[#333336] shadow-cta-dark'
               }`}
             >
-              <span>ตรวจสุขภาพใจ</span>
+              <span>{t('ตรวจสุขภาพใจ', 'Mental Check-up')}</span>
               <ArrowRight className="w-4 h-4" />
             </button>
 
@@ -111,19 +160,20 @@ export function Header({ currentTab, onSelectTab }: HeaderProps) {
               }`}
             >
               <Calendar className="w-3.5 h-3.5" />
-              <span>นัดหมาย</span>
+              <span>{t('นัดหมาย', 'Book')}</span>
             </button>
           </div>
         </nav>
 
-        {/* Right (Mobile / iPad): Compact Floating Quick Action Pill */}
-        <div className="flex lg:hidden pointer-events-auto items-center bg-white/95 backdrop-blur-md rounded-2xl p-1.5 shadow-pill-nav border border-black/[0.05]">
+        {/* Right (Mobile / iPad): Compact Floating Language + Quick Action Pill */}
+        <div className="flex lg:hidden pointer-events-auto items-center gap-1.5 bg-white/95 backdrop-blur-md rounded-2xl p-1.5 shadow-pill-nav border border-black/[0.05]">
+          {renderLangToggle(true)}
           <button
             type="button"
             onClick={() => onSelectTab('assessment')}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-k-ink text-white text-xs font-bold active:scale-95 transition-transform"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-k-ink text-white text-xs font-bold active:scale-95 transition-transform"
           >
-            <span>ตรวจสุขภาพใจ</span>
+            <span>{t('ตรวจสุขภาพใจ', 'Check-up')}</span>
             <ArrowRight className="w-3.5 h-3.5 text-k-mint" />
           </button>
         </div>

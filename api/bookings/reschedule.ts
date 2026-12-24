@@ -6,7 +6,7 @@ import {
   resolvePublicBaseUrl,
 } from '../_lib/lineClient.js';
 import { buildBookingConfirmFlex } from '../_lib/lineFlex.js';
-import { getFullSlotsForDate } from '../_lib/slotQuota.js';
+import { getClosedDateReason, getFullSlotsForDate } from '../_lib/slotQuota.js';
 
 interface RescheduleBody {
   bookingId: string;
@@ -89,6 +89,19 @@ export async function POST(request: Request): Promise<Response> {
     }
 
     const supabase = getSupabaseAdmin();
+
+    const closedReason = await getClosedDateReason(supabase, appointmentDateIso);
+    if (closedReason) {
+      return Response.json(
+        {
+          ok: false,
+          code: 'CLOSED_DATE',
+          error: `วันที่เลือกศูนย์ศุภรปิดให้บริการ (${closedReason}) กรุณาเลือกวันอื่นครับ`,
+        },
+        { status: 400 }
+      );
+    }
+
     const { data: existing, error: fetchErr } = await supabase
       .from('appointments')
       .select('*')

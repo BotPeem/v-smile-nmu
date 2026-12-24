@@ -15,6 +15,7 @@ import {
 import { AssessmentResult } from '../types/assessment';
 import { Mascot, FukuMood } from '../components/Mascot';
 import { Button } from '../components/Button';
+import { useLanguage } from '../contexts/LanguageContext';
 import {
   ArrowLeft,
   ArrowRight,
@@ -119,6 +120,7 @@ export function AssessmentScreen({
   onBookDirect,
   onBack,
 }: AssessmentScreenProps) {
+  const { isEn, t } = useLanguage();
   const isClinicalPathway = !dimension;
 
   const [pathwayStep, setPathwayStep] = useState<Exclude<PathwayStep, 'SUMMARY'>>('2Q');
@@ -330,18 +332,22 @@ export function AssessmentScreen({
 
   const nextButtonLabel = () => {
     const isLastInStep = safeIndex === questions.length - 1;
-    if (!isLastInStep) return 'ข้อถัดไป';
-    if (!isClinicalPathway) return 'ดูการ์ดสรุปผล';
-    if (pathwayStep === 'ST5') return 'ดูการ์ดสรุปผลรวม';
+    if (!isLastInStep) return t('ข้อถัดไป', 'Next');
+    if (!isClinicalPathway) return t('ดูการ์ดสรุปผล', 'View Summary Card');
+    if (pathwayStep === 'ST5') return t('ดูการ์ดสรุปผลรวม', 'View Full Summary');
     if (pathwayStep === '2Q') {
-      return calculateRawScore(answers, 'q2') >= 1 ? 'ไปประเมิน 9Q ต่อ' : 'ข้ามไปวัดความเครียด ST-5';
+      return calculateRawScore(answers, 'q2') >= 1
+        ? t('ไปประเมิน 9Q ต่อ', 'Continue to 9Q')
+        : t('ข้ามไปวัดความเครียด ST-5', 'Proceed to ST-5 Stress');
     }
     if (pathwayStep === '9Q') {
       const s9 = calculateRawScore(answers, 'q9');
       const i9 = answers['q9_9'] ?? 0;
-      return s9 >= 7 || i9 >= 1 ? 'ไปประเมิน 8Q ต่อ' : 'ข้ามไปวัดความเครียด ST-5';
+      return s9 >= 7 || i9 >= 1
+        ? t('ไปประเมิน 8Q ต่อ', 'Continue to 8Q')
+        : t('ข้ามไปวัดความเครียด ST-5', 'Proceed to ST-5 Stress');
     }
-    return 'ไปวัดความเครียด ST-5';
+    return t('ไปวัดความเครียด ST-5', 'Proceed to ST-5 Stress');
   };
 
   return (
@@ -363,8 +369,13 @@ export function AssessmentScreen({
           <div className="text-center min-w-0">
             <span className="inline-block px-3 py-0.5 rounded-full bg-k-ink text-white text-[10px] font-extrabold mb-1">
               {isClinicalPathway
-                ? 'คัดกรองมาตรฐานกรมสุขภาพจิต • 2Q → 9Q → 8Q → ST-5'
-                : `ตรวจด่วนเฉพาะด้าน • ${DIMENSIONS_INFO[activeDimension].name}`}
+                ? t(
+                    'คัดกรองมาตรฐานกรมสุขภาพจิต • 2Q → 9Q → 8Q → ST-5',
+                    'Standard Clinical Screening • 2Q → 9Q → 8Q → ST-5'
+                  )
+                : isEn
+                  ? `Focused Check-up • ${DIMENSIONS_INFO[activeDimension].name}`
+                  : `ตรวจด่วนเฉพาะด้าน • ${DIMENSIONS_INFO[activeDimension].name}`}
             </span>
             <h1 className="text-base sm:text-lg font-extrabold leading-tight">
               {currentQ?.dimensionName}
@@ -376,7 +387,7 @@ export function AssessmentScreen({
             onClick={handleRequestExit}
             className="px-3 py-1.5 rounded-full bg-white/20 hover:bg-white/30 text-xs font-bold transition-colors shrink-0"
           >
-            ออก
+            {t('ออก', 'Exit')}
           </button>
         </div>
 
@@ -410,7 +421,9 @@ export function AssessmentScreen({
         <div className="space-y-1.5">
           <div className="flex items-center justify-between text-xs font-bold text-white/95">
             <span>
-              ข้อที่ {safeIndex + 1} จาก {questions.length}
+              {isEn
+                ? `Question ${safeIndex + 1} of ${questions.length}`
+                : `ข้อที่ ${safeIndex + 1} จาก ${questions.length}`}
             </span>
             <span>{progressPercent}%</span>
           </div>

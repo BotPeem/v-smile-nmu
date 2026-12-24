@@ -5,12 +5,14 @@ import {
   BREATHING_MODES,
 } from '../components/BreathingCircle';
 import { Wind, ArrowLeft, Heart, Activity, Brain, MoonStar, ShieldCheck } from 'lucide-react';
+import { useLanguage } from '../contexts/LanguageContext';
 
 interface ReliefScreenProps {
   onBack?: () => void;
 }
 
 export function ReliefScreen({ onBack }: ReliefScreenProps) {
+  const { isEn, t } = useLanguage();
   const [mode, setMode] = useState<BreathingMode>('4-4-4-4');
   const [activePhase, setActivePhase] = useState(0);
   const [started, setStarted] = useState(false);
@@ -45,10 +47,15 @@ export function ReliefScreen({ onBack }: ReliefScreenProps) {
           )}
           <div>
             <span className="inline-block px-2.5 py-0.5 rounded-md bg-k-ink text-white text-[10px] font-extrabold mb-1">
-              {modeConfig.badge}
+              {isEn
+                ? mode === '4-4-4-4'
+                  ? 'Box Breathing • 4-4-4-4'
+                  : 'Relaxing Breath • 4-7-8'
+                : modeConfig.badge}
             </span>
             <h1 className="text-xl sm:text-2xl font-extrabold flex items-center gap-2">
-              <Wind className="w-5 h-5" /> มุมพักใจ · ฝึกหายใจคลายเครียด
+              <Wind className="w-5 h-5" />{' '}
+              {t('มุมพักใจ · ฝึกหายใจคลายเครียด', 'Calm Corner · Guided Breathing')}
             </h1>
           </div>
         </div>
@@ -66,17 +73,25 @@ export function ReliefScreen({ onBack }: ReliefScreenProps) {
           {/* Interactive Mode Switcher placed right at top of Guide Panel */}
           <div className="space-y-2">
             <span className="text-[11px] font-extrabold text-k-muted block">
-              เลือกโหมดการฝึกหายใจ
+              {t('เลือกโหมดการฝึกหายใจ', 'Choose breathing rhythm')}
             </span>
             <div
               role="tablist"
-              aria-label="โหมดการฝึกหายใจ"
+              aria-label={t('โหมดการฝึกหายใจ', 'Breathing mode')}
               className="grid grid-cols-2 gap-1.5 bg-k-surface p-1.5 rounded-2xl border border-k-border"
             >
               {(
                 [
-                  { id: '4-4-4-4', label: 'Box 4-4-4-4', sub: 'ปรับสมดุล & สมาธิ' },
-                  { id: '4-7-8', label: 'โหมด 4-7-8', sub: 'คลายกังวล & หลับง่าย' },
+                  {
+                    id: '4-4-4-4',
+                    label: 'Box 4-4-4-4',
+                    sub: t('ปรับสมดุล & สมาธิ', 'Balance & Focus'),
+                  },
+                  {
+                    id: '4-7-8',
+                    label: t('โหมด 4-7-8', '4-7-8 Mode'),
+                    sub: t('คลายกังวล & หลับง่าย', 'Calm & Sleep'),
+                  },
                 ] as const
               ).map((tab) => {
                 const isActive = mode === tab.id;
@@ -111,9 +126,19 @@ export function ReliefScreen({ onBack }: ReliefScreenProps) {
 
           {/* Dynamic Mode Title & Clinical Description */}
           <div>
-            <h2 className="text-base font-extrabold text-k-ink">{modeConfig.title}</h2>
+            <h2 className="text-base font-extrabold text-k-ink">
+              {isEn
+                ? mode === '4-4-4-4'
+                  ? 'Box Breathing (4-4-4-4)'
+                  : '4-7-8 Relaxing Breath'
+                : modeConfig.title}
+            </h2>
             <p className="text-xs sm:text-sm text-k-slate mt-1 leading-relaxed">
-              {modeConfig.description}
+              {isEn
+                ? mode === '4-4-4-4'
+                  ? 'An even 4-second rhythm used to steady your nervous system, ease racing thoughts, and restore focus before exams or clinical rounds.'
+                  : 'A deeply calming cadence with an extended 8-second exhale to ease anxiety and help your mind wind down before sleep.'
+                : modeConfig.description}
             </p>
           </div>
 

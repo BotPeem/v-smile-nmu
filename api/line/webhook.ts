@@ -1,4 +1,5 @@
 import { metric } from '@vercel/functions';
+import { GoogleGenAI } from '@google/genai';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   getSupabaseAdmin,
@@ -18,9 +19,12 @@ import {
   buildCancelledReplyFlex,
   buildCompactStatusFlex,
   buildConfirmedReplyFlex,
+  buildCrisisEmergencyFlex,
   buildRatedReplyFlex,
 } from '../_lib/lineFlex.js';
 import { createFeedbackCardToken } from '../_lib/feedbackToken.js';
+import { detectCrisisMessage } from '../_lib/crisisGuardrail.js';
+import { buildFukuSystemInstruction } from '../_lib/fukuPrompts.js';
 
 interface LineWebhookEvent {
   type: string;
@@ -29,6 +33,11 @@ interface LineWebhookEvent {
     type?: string;
     userId?: string;
   };
+  message?: {
+    id?: string;
+    type?: string;
+    text?: string;
+  };
   postback?: {
     data?: string;
   };
@@ -36,6 +45,136 @@ interface LineWebhookEvent {
 
 interface LineWebhookPayload {
   events?: LineWebhookEvent[];
+}
+
+interface ChatHistoryTurn {
+  role: 'user' | 'model';
+  parts: Array<{ text: string }>;
+}
+
+const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash-lite';
+const FALLBACK_GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+
+/**
+ * Prevents Gemini AI from replying to LINE Postback `displayText` echo messages
+ * (when a user taps Confirm / Cancel / Rate 1-5 on Flex cards, LINE sends BOTH a postback AND a text echo).
+ */
+function isPostbackDisplayTextEcho(text: string): boolean {
+  const trimmed = text.trim();
+  if (
+    trimmed === 'ยืนยันนัดหมายวันนี้ครับ' ||
+    trimmed === 'ขอยกเลิกนัดหมายครับ'
+  ) {
+    return true;
+  }
+  return /^ให้คะแนนความพึงพอใจ [1-5]\/5 ครับ$/.test(trimmed);
+}
+
+/**
+ * Fetches the last 8 conversation turns for a LINE user so Nong Fuku keeps context without wasting tokens.
+ * Gracefully degrades to empty history if `chat_messages` table has not been created yet.
+ */
+async function fetchChatHistory(
+  supabase: SupabaseClient,
+  lineUserId: string | null,
+  limit = 8
+): Promise<ChatHistoryTurn[]> {
+  if (!lineUserId) return [];
+  try {
+    const { data, error } = await supabase
+      .from('chat_messages')
+      .select('role, content')
+      .eq('line_user_id', lineUserId)
+      .order('created_at', { ascending: false })
+      .limit(limit);
+
+    if (error || !Array.isArray(data) || data.length === 0) return [];
+
+    return data
+      .reverse()
+      .filter(
+        (row) =>
+          (row.role === 'user' || row.role === 'model') &&
+          typeof row.content === 'string' &&
+          row.content.trim().length > 0
+      )
+      .map((row) => ({
+        role: row.role as 'user' | 'model',
+        parts: [{ text: String(row.content).slice(0, 1200) }],
+      }));
+  } catch {
+    return [];
+  }
+}
+
+async function persistChatMessages(
+  supabase: SupabaseClient,
+  rows: Array<{ line_user_id: string; role: 'user' | 'model'; content: string; is_crisis?: boolean }>
+): Promise<void> {
+  if (rows.length === 0) return;
+  try {
+    await supabase.from('chat_messages').insert(rows);
+  } catch {
+    // Non-fatal: table may not exist yet before SQL migration is run
+  }
+}
+
+/**
+ * Calls Google Gemini API via `@google/genai` with automatic model fallback if a configured model ID is unavailable.
+ */
+async function generateFukuAiReply(
+  apiKey: string,
+  userText: string,
+  history: ChatHistoryTurn[]
+): Promise<{ text: string; modelUsed: string }> {
+  const ai = new GoogleGenAI({ apiKey });
+  const configuredModel = process.env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL;
+  const candidateModels = Array.from(
+    new Set([configuredModel, DEFAULT_GEMINI_MODEL, ...FALLBACK_GEMINI_MODELS])
+  );
+
+  const contents: ChatHistoryTurn[] = [
+    ...history,
+    { role: 'user', parts: [{ text: userText.slice(0, 1500) }] },
+  ];
+
+  const systemInstruction = buildFukuSystemInstruction();
+  let lastError: unknown = null;
+
+  for (const modelName of candidateModels) {
+    try {
+      const response = await ai.models.generateContent({
+        model: modelName,
+        contents,
+        config: {
+          systemInstruction,
+          temperature: 0.7,
+          maxOutputTokens: 320,
+        },
+      });
+      const replyText = (response.text || '').trim();
+      if (replyText) {
+        return { text: replyText, modelUsed: modelName };
+      }
+    } catch (err) {
+      lastError = err;
+      const errMsg = err instanceof Error ? err.message : String(err);
+      const isModelNotFound =
+        errMsg.includes('404') ||
+        errMsg.includes('NOT_FOUND') ||
+        errMsg.toLowerCase().includes('not found') ||
+        errMsg.toLowerCase().includes('is not supported');
+      console.warn(
+        `[line/webhook] Gemini model "${modelName}" failed (${isModelNotFound ? 'not found, trying fallback' : 'error'}):`,
+        errMsg
+      );
+      if (!isModelNotFound) {
+        break;
+      }
+    }
+  }
+
+  throw lastError || new Error('Empty response from Gemini');
 }
 
 /**
@@ -132,6 +271,8 @@ export async function GET(request: Request): Promise<Response> {
       usesPublishableKeyByMistake: Boolean(serviceKey && serviceKey.startsWith('sb_publishable_')),
       hasLineAccessToken: Boolean(getLineChannelAccessToken()),
       hasLineChannelSecret: Boolean(getLineChannelSecret()),
+      hasGeminiApiKey: Boolean(process.env.GEMINI_API_KEY?.trim()),
+      geminiModel: process.env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL,
       publicAppUrl: resolvePublicBaseUrl(request),
       liffBaseUrl: resolveLiffBaseUrl(request),
     },
@@ -191,6 +332,118 @@ export async function POST(request: Request): Promise<Response> {
           }),
         ]);
         metric('line.webhook.event', 1, { type: 'follow', outcome: 'success' });
+        continue;
+      }
+
+      // ---- TEXT MESSAGE: NONG FUKU AI CHATBOT (Crisis Guardrail -> Gemini + RAG + History) ----
+      if (ev.type === 'message' && ev.message?.type === 'text') {
+        const userText = (ev.message.text || '').trim();
+        const lineUserId = ev.source?.userId || null;
+
+        if (!userText || isPostbackDisplayTextEcho(userText)) {
+          continue;
+        }
+
+        // Layer 1: Deterministic Crisis Guardrail BEFORE calling Gemini AI
+        const crisisCheck = detectCrisisMessage(userText);
+        if (crisisCheck.isCrisis) {
+          console.warn(
+            `[line/webhook] Crisis guardrail triggered (${crisisCheck.matchedCategory})`
+          );
+          const gentleOpening =
+            'น้องฟุกุรับรู้ได้ว่าตอนนี้คุณกำลังเผชิญเรื่องที่หนักหนามาก ๆ นะครับ คุณไม่ได้อยู่คนเดียว อยากให้ลองคุยกับผู้เชี่ยวชาญที่พร้อมรับฟังคุณได้ทันทีตอนนี้เลยนะ 🤍';
+          const emergencyCard = buildCrisisEmergencyFlex(assetBaseUrl, liffBaseUrl);
+
+          const crisisRes = await replyLineMessages(replyToken, [
+            { type: 'text', text: gentleOpening },
+            emergencyCard,
+          ]);
+          if (!crisisRes.sent) {
+            await replyLineMessages(replyToken, [
+              {
+                type: 'text',
+                text: `${gentleOpening}\n\nสายด่วนสุขภาพจิต 1323 (ฟรี 24 ชม.)\nศูนย์ศุภร ม.นวมินทราธิราช โทร. 063-946-7477 / 063-946-7988`,
+              },
+            ]);
+          }
+
+          if (lineUserId) {
+            await persistChatMessages(supabase, [
+              {
+                line_user_id: lineUserId,
+                role: 'user',
+                content: userText.slice(0, 1500),
+                is_crisis: true,
+              },
+              {
+                line_user_id: lineUserId,
+                role: 'model',
+                content: gentleOpening,
+                is_crisis: true,
+              },
+            ]);
+          }
+          metric('line.chatbot.crisis_guardrail', 1, {
+            category: crisisCheck.matchedCategory || 'matched',
+          });
+          continue;
+        }
+
+        // Layer 2: Google Gemini AI Empathetic Listener + NMU-Smile RAG + Memory
+        const geminiApiKey = process.env.GEMINI_API_KEY?.trim();
+        if (!geminiApiKey) {
+          console.warn('[line/webhook] GEMINI_API_KEY not configured — sending gentle fallback');
+          await replyLineMessages(replyToken, [
+            {
+              type: 'text',
+              text: 'สวัสดีครับ น้องฟุกุพร้อมดูแลใจคุณเสมอนะครับ 🦉 ตอนนี้ระบบสนทนาอัตโนมัติอยู่ระหว่างเชื่อมต่อ คุณสามารถกดใช้เมนูด้านล่างเพื่อเช็กสุขภาพใจ แวะมุมพักใจ หรือจองนัดหมายศูนย์ศุภรได้เลยครับ 🤍',
+            },
+          ]);
+          metric('line.chatbot.reply', 1, { outcome: 'unconfigured' });
+          continue;
+        }
+
+        const aiStart = performance.now();
+        try {
+          const history = await fetchChatHistory(supabase, lineUserId, 8);
+          const { text: botReply, modelUsed } = await generateFukuAiReply(
+            geminiApiKey,
+            userText,
+            history
+          );
+
+          await replyLineMessages(replyToken, [{ type: 'text', text: botReply }]);
+
+          if (lineUserId) {
+            await persistChatMessages(supabase, [
+              {
+                line_user_id: lineUserId,
+                role: 'user',
+                content: userText.slice(0, 1500),
+                is_crisis: false,
+              },
+              {
+                line_user_id: lineUserId,
+                role: 'model',
+                content: botReply.slice(0, 1500),
+                is_crisis: false,
+              },
+            ]);
+          }
+
+          metric('line.chatbot.reply', 1, { outcome: 'success', model: modelUsed });
+        } catch (aiErr) {
+          console.error('[line/webhook] Gemini API Error:', aiErr);
+          await replyLineMessages(replyToken, [
+            {
+              type: 'text',
+              text: 'ตอนนี้น้องฟุกุกำลังพักสายตาแป๊บหนึ่งครับ ลองทักมาใหม่อีกทีในอีกสักครู่นะ หรือเลือกเช็กสุขภาพใจและมุมพักใจจากเมนูด้านล่างได้เลยครับ 🦉🤍',
+            },
+          ]);
+          metric('line.chatbot.reply', 1, { outcome: 'error' });
+        } finally {
+          metric('line.chatbot.duration_ms', performance.now() - aiStart);
+        }
         continue;
       }
 
