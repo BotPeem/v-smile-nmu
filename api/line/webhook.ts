@@ -8,6 +8,7 @@ import {
 import {
   getLineChannelAccessToken,
   getLineChannelSecret,
+  pushLineMessages,
   replyLineMessages,
   resolveLiffBaseUrl,
   resolvePublicBaseUrl,
@@ -81,6 +82,43 @@ async function verifiedAppointmentUpdate(
 }
 
 /**
+ * Sends a Flex Reply message via LINE Reply API (free quota), logging any LINE API rejection
+ * and falling back to a plain-text reply / push so the user NEVER sees silence.
+ */
+async function sendReplyWithFallback(
+  replyToken: string,
+  lineUserId: string | null,
+  flexMessage: ReturnType<typeof buildCompactStatusFlex>,
+  fallbackPlainText: string,
+  contextLabel: string
+): Promise<boolean> {
+  const res = await replyLineMessages(replyToken, [flexMessage]);
+  if (res.sent) {
+    return true;
+  }
+
+  console.error(
+    `[line/webhook] Flex reply failed (${contextLabel}): status=${res.statusCode} reason=${res.reason}`
+  );
+  metric('line.reply_fallback', 1, { context: contextLabel });
+
+  // Attempt plain-text reply first (works when Flex failed with 400 and replyToken is still unused)
+  const textReply = await replyLineMessages(replyToken, [
+    { type: 'text', text: fallbackPlainText },
+  ]);
+  if (textReply.sent) return true;
+
+  // Final safety net: push plain text if replyToken expired or was consumed
+  if (lineUserId) {
+    const pushRes = await pushLineMessages(lineUserId, [
+      { type: 'text', text: fallbackPlainText },
+    ]);
+    return pushRes.sent;
+  }
+  return false;
+}
+
+/**
  * GET /api/line/webhook — Health & safe env-readiness check (no secrets exposed).
  */
 export async function GET(request: Request): Promise<Response> {
@@ -125,6 +163,11 @@ export async function POST(request: Request): Promise<Response> {
     if (events.length === 0) {
       return Response.json({ ok: true });
     }
+
+    console.log(
+      '[line/webhook] Incoming events:',
+      events.map((e) => `${e.type}${e.postback?.data ? `(${e.postback.data})` : ''}`).join(', ')
+    );
 
     const supabase = getSupabaseAdmin();
 
@@ -201,15 +244,21 @@ export async function POST(request: Request): Promise<Response> {
       // ---- ACTION 1: CONFIRM APPOINTMENT (08:30 Reminder Card) ----
       if (action === 'confirm') {
         if (normalizedStatus === 'confirmed') {
-          await replyLineMessages(replyToken, [
+          await sendReplyWithFallback(
+            replyToken,
+            lineUserId || appt.line_user_id || null,
             buildConfirmedReplyFlex(bookingSummary, assetBaseUrl, true),
-          ]);
+            `นัดหมายรหัส ${bookingSummary.refCode} ยืนยันไว้เรียบร้อยแล้วครับ แล้วพบกันเวลา ${bookingSummary.timeSlot} น. ณ ศูนย์ศุภร ชั้น B3 นะครับ`,
+            'confirm_already'
+          );
           metric('line.webhook.postback', 1, { action: 'confirm', outcome: 'idempotent' });
           continue;
         }
 
         if (normalizedStatus !== 'pending' && normalizedStatus !== 'rescheduled') {
-          await replyLineMessages(replyToken, [
+          await sendReplyWithFallback(
+            replyToken,
+            lineUserId || appt.line_user_id || null,
             buildCompactStatusFlex({
               badge: 'บันทึกสถานะแล้ว',
               badgeBg: '#FAF3E3',
@@ -218,7 +267,9 @@ export async function POST(request: Request): Promise<Response> {
               body: `ระบบได้บันทึกสถานะปัจจุบันของนัดหมายรหัส ${bookingSummary.refCode} ไว้เรียบร้อยแล้วครับ`,
               altText: 'NMU-Smile: ระบบบันทึกสถานะรายการนี้ไว้แล้ว',
             }),
-          ]);
+            `ระบบบันทึกสถานะปัจจุบันของนัดหมายรหัส ${bookingSummary.refCode} ไว้เรียบร้อยแล้วครับ`,
+            'confirm_non_pending'
+          );
           metric('line.webhook.postback', 1, { action: 'confirm', outcome: 'idempotent' });
           continue;
         }
@@ -241,7 +292,9 @@ export async function POST(request: Request): Promise<Response> {
         if (!upd.ok) {
           console.error('[line/webhook] Confirm sync failed for', bookingId, upd.error);
           metric('line.webhook.postback', 1, { action: 'confirm', outcome: 'db_error' });
-          await replyLineMessages(replyToken, [
+          await sendReplyWithFallback(
+            replyToken,
+            lineUserId || appt.line_user_id || null,
             buildCompactStatusFlex({
               badge: 'ระบบขัดข้องชั่วคราว',
               badgeBg: '#FFE8EE',
@@ -250,16 +303,22 @@ export async function POST(request: Request): Promise<Response> {
               body: 'กรุณาลองกดปุ่มยืนยันนัดใหม่อีกครั้ง หรือโทรแจ้งศูนย์ศุภรที่ 063-946-7477 / 063-946-7988 ได้เลยครับ',
               altText: 'NMU-Smile: ไม่สามารถอัปเดตสถานะได้ชั่วคราว',
             }),
-          ]);
+            'ไม่สามารถอัปเดตสถานะในระบบได้ชั่วคราว กรุณาลองกดยืนยันนัดใหม่อีกครั้ง หรือโทร 063-946-7477 / 063-946-7988 ครับ',
+            'confirm_db_error'
+          );
           continue;
         }
 
         console.log(
           `[line/webhook] Synced LINE confirm -> Admin DB for ${bookingSummary.refCode} (${bookingId})`
         );
-        await replyLineMessages(replyToken, [
+        await sendReplyWithFallback(
+          replyToken,
+          lineUserId || appt.line_user_id || null,
           buildConfirmedReplyFlex(bookingSummary, assetBaseUrl, false),
-        ]);
+          `ยืนยันนัดหมายเรียบร้อยครับ! แล้วพบกันวันนี้เวลา ${bookingSummary.timeSlot} น. ณ ศูนย์ศุภร ชั้น B3 อาคารทีปังกรรัศมีโชติ (รหัส ${bookingSummary.refCode})`,
+          'confirm_success'
+        );
         metric('line.webhook.postback', 1, { action: 'confirm', outcome: 'success' });
         continue;
       }
@@ -267,15 +326,21 @@ export async function POST(request: Request): Promise<Response> {
       // ---- ACTION 2: CANCEL APPOINTMENT (08:30 Reminder Card) ----
       if (action === 'cancel') {
         if (normalizedStatus === 'cancelled') {
-          await replyLineMessages(replyToken, [
+          await sendReplyWithFallback(
+            replyToken,
+            lineUserId || appt.line_user_id || null,
             buildCancelledReplyFlex(bookingSummary, assetBaseUrl, liffBaseUrl),
-          ]);
+            `นัดหมายรหัส ${bookingSummary.refCode} ถูกยกเลิกไว้เรียบร้อยแล้วครับ หากพร้อมสามารถจองใหม่ได้เสมอนะครับ`,
+            'cancel_already'
+          );
           metric('line.webhook.postback', 1, { action: 'cancel', outcome: 'idempotent' });
           continue;
         }
 
         if (normalizedStatus === 'completed') {
-          await replyLineMessages(replyToken, [
+          await sendReplyWithFallback(
+            replyToken,
+            lineUserId || appt.line_user_id || null,
             buildCompactStatusFlex({
               badge: 'เสร็จสิ้นแล้ว',
               badgeBg: '#FAF3E3',
@@ -284,7 +349,9 @@ export async function POST(request: Request): Promise<Response> {
               body: 'รายการนี้ถูกบันทึกว่าเสร็จสิ้นแล้ว จึงไม่สามารถยกเลิกย้อนหลังได้ครับ',
               altText: 'NMU-Smile: นัดหมายนี้เสร็จสิ้นการรับบริการแล้ว',
             }),
-          ]);
+            'นัดหมายนี้เสร็จสิ้นการรับบริการแล้ว จึงไม่สามารถยกเลิกย้อนหลังได้ครับ',
+            'cancel_completed'
+          );
           metric('line.webhook.postback', 1, { action: 'cancel', outcome: 'idempotent' });
           continue;
         }
@@ -306,7 +373,9 @@ export async function POST(request: Request): Promise<Response> {
         if (!cancelUpd.ok) {
           console.error('[line/webhook] Cancel sync failed for', bookingId, cancelUpd.error);
           metric('line.webhook.postback', 1, { action: 'cancel', outcome: 'db_error' });
-          await replyLineMessages(replyToken, [
+          await sendReplyWithFallback(
+            replyToken,
+            lineUserId || appt.line_user_id || null,
             buildCompactStatusFlex({
               badge: 'ระบบขัดข้องชั่วคราว',
               badgeBg: '#FFE8EE',
@@ -315,16 +384,22 @@ export async function POST(request: Request): Promise<Response> {
               body: 'กรุณาลองกดใหม่อีกครั้ง หรือโทรแจ้งศูนย์ศุภรที่ 063-946-7477 / 063-946-7988 ได้เลยครับ',
               altText: 'NMU-Smile: ไม่สามารถยกเลิกนัดได้ชั่วคราว',
             }),
-          ]);
+            'ไม่สามารถยกเลิกนัดในระบบได้ชั่วคราว กรุณาลองใหม่อีกครั้ง หรือโทร 063-946-7477 / 063-946-7988 ครับ',
+            'cancel_db_error'
+          );
           continue;
         }
 
         console.log(
           `[line/webhook] Synced LINE cancel -> Admin DB for ${bookingSummary.refCode} (${bookingId})`
         );
-        await replyLineMessages(replyToken, [
+        await sendReplyWithFallback(
+          replyToken,
+          lineUserId || appt.line_user_id || null,
           buildCancelledReplyFlex(bookingSummary, assetBaseUrl, liffBaseUrl),
-        ]);
+          `ยกเลิกนัดหมายรหัส ${bookingSummary.refCode} เรียบร้อยแล้วครับ หากวันไหนพร้อมสามารถจองนัดหมายใหม่ได้เสมอนะครับ`,
+          'cancel_success'
+        );
         metric('line.webhook.postback', 1, { action: 'cancel', outcome: 'success' });
         continue;
       }
@@ -337,6 +412,7 @@ export async function POST(request: Request): Promise<Response> {
         }
 
         const feedbackToken = createFeedbackCardToken();
+        const targetUid = lineUserId || appt.line_user_id || null;
 
         if (appt.is_evaluated) {
           const { data: prevEval } = await supabase
@@ -346,7 +422,9 @@ export async function POST(request: Request): Promise<Response> {
             .maybeSingle();
           const savedScore = Number(prevEval?.score || score);
 
-          await replyLineMessages(replyToken, [
+          await sendReplyWithFallback(
+            replyToken,
+            targetUid,
             buildRatedReplyFlex(
               savedScore,
               bookingSummary,
@@ -355,7 +433,9 @@ export async function POST(request: Request): Promise<Response> {
               true,
               feedbackToken
             ),
-          ]);
+            `ระบบบันทึกคะแนนประเมิน ${savedScore}/5 ของคุณไว้เรียบร้อยแล้วครับ ขอบคุณมากนะครับ!`,
+            'rate_already'
+          );
           metric('line.webhook.postback', 1, { action: 'rate', outcome: 'idempotent' });
           continue;
         }
@@ -363,7 +443,7 @@ export async function POST(request: Request): Promise<Response> {
         const { error: evalErr } = await supabase.from('evaluations').insert([
           {
             appointment_id: bookingId,
-            line_user_id: lineUserId || appt.line_user_id || null,
+            line_user_id: targetUid,
             score,
           },
         ]);
@@ -371,7 +451,9 @@ export async function POST(request: Request): Promise<Response> {
         if (evalErr) {
           // 23505 = unique_violation (user double-tapped quickly)
           if (evalErr.code === '23505') {
-            await replyLineMessages(replyToken, [
+            await sendReplyWithFallback(
+              replyToken,
+              targetUid,
               buildRatedReplyFlex(
                 score,
                 bookingSummary,
@@ -380,12 +462,29 @@ export async function POST(request: Request): Promise<Response> {
                 true,
                 feedbackToken
               ),
-            ]);
+              `ระบบบันทึกคะแนนประเมิน ${score}/5 ของคุณไว้เรียบร้อยแล้วครับ ขอบคุณมากนะครับ!`,
+              'rate_duplicate'
+            );
             metric('line.webhook.postback', 1, { action: 'rate', outcome: 'idempotent' });
             continue;
           }
           console.error('[line/webhook] Evaluation insert failed:', evalErr);
           metric('line.webhook.postback', 1, { action: 'rate', outcome: 'db_error' });
+          // Still reply warmly so the user never experiences silence, while logging DB error clearly
+          await sendReplyWithFallback(
+            replyToken,
+            targetUid,
+            buildRatedReplyFlex(
+              score,
+              bookingSummary,
+              assetBaseUrl,
+              liffBaseUrl,
+              false,
+              feedbackToken
+            ),
+            `ขอบคุณสำหรับคะแนนประเมิน ${score}/5 นะครับ! น้องฟุกุและพี่ ๆ ศูนย์ศุภรขอขอบคุณทุกเสียงสะท้อนครับ`,
+            'rate_db_error_reply'
+          );
           continue;
         }
 
@@ -399,7 +498,9 @@ export async function POST(request: Request): Promise<Response> {
         console.log(
           `[line/webhook] Recorded LINE rating ${score}/5 for ${bookingSummary.refCode} (${bookingId})`
         );
-        await replyLineMessages(replyToken, [
+        await sendReplyWithFallback(
+          replyToken,
+          targetUid,
           buildRatedReplyFlex(
             score,
             bookingSummary,
@@ -408,7 +509,9 @@ export async function POST(request: Request): Promise<Response> {
             false,
             feedbackToken
           ),
-        ]);
+          `ขอบคุณสำหรับคะแนนประเมิน ${score}/5 นะครับ! น้องฟุกุและพี่ ๆ ศูนย์ศุภรดีใจมากที่ได้ดูแลคุณครับ`,
+          'rate_success'
+        );
         metric('line.webhook.postback', 1, {
           action: 'rate',
           score: String(score),

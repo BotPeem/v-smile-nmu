@@ -1019,12 +1019,22 @@ export function buildRatedReplyFlex(
             borderColor: '#EDE3CC',
             contents: [
               {
-                type: 'image',
-                url: `${assetBaseUrl}/images/rating/fuku-rate-${safeScore}.jpg`,
-                size: 'xs',
-                aspectRatio: '1:1',
-                aspectMode: 'cover',
+                type: 'box',
+                layout: 'vertical',
+                width: '56px',
+                height: '56px',
+                cornerRadius: '12px',
                 flex: 0,
+                contents: [
+                  {
+                    type: 'image',
+                    url: `${assetBaseUrl}/images/rating/fuku-rate-${safeScore}.jpg`,
+                    size: 'full',
+                    aspectRatio: '1:1',
+                    aspectMode: 'cover',
+                    backgroundColor: '#FFFDF7',
+                  },
+                ],
               },
               {
                 type: 'box',
